@@ -45,6 +45,37 @@ const secondDemoRecord = {
   personalEmail: "marina.costa@pessoal.example",
 };
 
+const demoReStart = 126000;
+const demoReEnd = 126100;
+const demoReHint = "REs disponíveis para consulta: 126000 a 126100.";
+const demoGivenNames = ["Ana", "Bruno", "Camila", "Daniel", "Elisa", "Felipe", "Helena", "Igor", "Júlia", "Lucas", "Mariana"];
+const demoFamilyNames = ["Almeida", "Barros", "Campos", "Dias", "Esteves", "Ferreira", "Gomes", "Lima", "Moura", "Ribeiro"];
+const demoRanks = ["Sd PM", "Cb PM", "3º Sgt PM", "2º Sgt PM", "1º Sgt PM"];
+const demoUnits = [
+  { command: "CPI-A", battalion: "1º BPMI (fictício)", city: "Município Alfa/SP" },
+  { command: "CPI-B", battalion: "2º BPMI (fictício)", city: "Município Beta/SP" },
+  { command: "CPI-C", battalion: "3º BPMI (fictício)", city: "Município Gama/SP" },
+];
+
+const demoDirectory = Array.from({ length: demoReEnd - demoReStart + 1 }, (_, index) => {
+  const re = String(demoReStart + index);
+  const cpfBase = "000" + re;
+  const sum = Array.from(cpfBase).reduce((total, digit, position) => total + Number(digit) * (10 - position), 0);
+  // Os CPFs de demonstração têm primeiro dígito verificador inválido.
+  const invalidDigit = ((sum * 10 % 11) % 10 + 1) % 10;
+  return {
+    ...demoUnits[index % demoUnits.length],
+    re,
+    rank: demoRanks[index % demoRanks.length],
+    name: demoGivenNames[index % demoGivenNames.length] + " " + demoFamilyNames[Math.floor(index / demoGivenNames.length)],
+    cpf: "000." + re.slice(0, 3) + "." + re.slice(3) + "-" + invalidDigit + "0",
+    company: (index % 4 + 1) + "ª Cia",
+    group: (index % 3 + 1) + "º Gp PM",
+    corporateEmail: "re" + re + "@corporativo.example",
+    personalEmail: "re" + re + "@pessoal.example",
+  };
+});
+
 const directoryRecord = location.protocol === "file:"
   ? new Promise((resolve) => {
     const fixture = document.createElement("script");
@@ -92,8 +123,12 @@ function formatRe(value) {
 }
 
 async function findDirectoryRecord(re) {
+  const number = Number(re);
+  if (re.length === 6 && number >= demoReStart && number <= demoReEnd) {
+    return demoDirectory[number - demoReStart];
+  }
   const primary = await directoryRecord;
-  return [primary, secondDemoRecord].find((record) => record.re === re);
+  return [primary, secondDemoRecord].find((record) => record.re === re || record.re.split("-")[0] === re);
 }
 
 async function hashPassword(value, salt) {
@@ -491,7 +526,7 @@ byId("new-user").addEventListener("click", () => {
   closeEditor();
   editorMode = "create";
   byId("lookup-card").hidden = false;
-  statusMessage("lookup-status", "REs de exemplo: 127070-2 e 135201-7.");
+  statusMessage("lookup-status", demoReHint);
   reInput.focus();
 });
 
@@ -526,11 +561,11 @@ async function lookup() {
 
 reInput.addEventListener("input", () => {
   reInput.value = formatRe(reInput.value);
-  if (reInput.value.length === 8) lookup();
+  if (reInput.value.length >= 6) lookup();
   else {
     clearEnrollment();
     clearResult();
-    statusMessage("lookup-status", "REs de exemplo: 127070-2 e 135201-7.");
+    statusMessage("lookup-status", demoReHint);
   }
 });
 
