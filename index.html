@@ -19,8 +19,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-proerd.png?v=2">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=6">
-  <script src="./app.js?v=3" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=7">
+  <script src="./app.js?v=4" defer></script>
 </head>
 <body>
   <main class="opening" id="opening" aria-label="Tela de abertura do PROERD">
@@ -137,9 +137,15 @@
           <button type="button" id="overview-nav" data-view="overview" aria-current="page">
             <span class="ui-icon icon-home" aria-hidden="true"></span>Visão geral
           </button>
-          <div class="desktop-only" id="users-menu">
+          <div class="desktop-only" id="management-menu">
+            <button type="button" id="profiles-nav" data-view="profiles">
+              <span class="ui-icon icon-layers" aria-hidden="true"></span>Perfis / Acesso
+            </button>
             <button type="button" id="users-nav" data-view="users">
               <span class="ui-icon icon-users" aria-hidden="true"></span>Usuários / Acessos
+            </button>
+            <button type="button" id="audit-nav" data-view="audit">
+              <span class="ui-icon icon-clipboard" aria-hidden="true"></span>Auditoria
             </button>
           </div>
         </nav>
@@ -168,7 +174,7 @@
           </dl>
 
           <div class="overview-panels">
-            <section class="dashboard-panel" aria-labelledby="pending-overview-title">
+            <section class="dashboard-panel" id="overview-pending-panel" aria-labelledby="pending-overview-title">
               <h2 id="pending-overview-title"><span class="panel-icon" aria-hidden="true"><span class="ui-icon icon-clipboard"></span></span>Solicitações pendentes</h2>
               <div class="dashboard-table-scroll">
                 <table class="dashboard-table">
@@ -195,6 +201,78 @@
         <section id="unavailable-view" hidden>
           <h1 tabindex="-1">Acessos disponíveis</h1>
           <p class="section-description">Nenhuma área está disponível para esta conta neste dispositivo.</p>
+        </section>
+
+        <section class="users-workspace" id="profiles-view" hidden>
+          <div class="users-heading">
+            <h1 tabindex="-1">Perfis / Acesso</h1>
+            <button class="primary-button" id="new-profile" type="button" aria-haspopup="dialog" aria-controls="profile-dialog">
+              <span class="button-plus" aria-hidden="true">+</span>Incluir perfil
+            </button>
+          </div>
+          <section class="admin-card user-list management-list" aria-label="Perfis cadastrados">
+            <p class="form-message" id="profiles-status" role="status"></p>
+            <div class="user-table-scroll">
+              <table id="profiles-table">
+                <thead><tr><th scope="col">Perfil</th><th scope="col">Acessos</th><th scope="col">Status</th><th scope="col">Ações</th></tr></thead>
+                <tbody id="profiles-list"></tbody>
+              </table>
+            </div>
+          </section>
+          <dialog class="login-dialog profile-dialog" id="profile-dialog" aria-labelledby="profile-title">
+            <div class="login-panel">
+              <button class="icon-button close-button" id="close-profile" type="button" aria-label="Fechar edição de perfil"><span aria-hidden="true">×</span></button>
+              <h2 id="profile-title">Incluir perfil</h2>
+              <form id="profile-form" method="dialog">
+                <div class="field">
+                  <label for="profile-name">Nome do perfil</label>
+                  <input id="profile-name" maxlength="60" required autofocus>
+                </div>
+                <fieldset class="permissions">
+                  <legend>Permissões</legend>
+                  <div class="permission-switches profile-switches" id="profile-permissions"></div>
+                </fieldset>
+                <p id="profile-status" class="form-message" role="status"></p>
+                <button class="primary-button" type="submit">Salvar perfil</button>
+              </form>
+            </div>
+          </dialog>
+        </section>
+
+        <section class="users-workspace" id="audit-view" hidden>
+          <div class="users-heading"><h1 tabindex="-1">Auditoria</h1></div>
+          <section class="admin-card user-list management-list" aria-label="Registros de auditoria">
+            <div class="audit-filters">
+              <div class="field">
+                <label for="audit-search">Buscar registros</label>
+                <input type="search" id="audit-search" placeholder="Data, pessoa, ação ou detalhes" autocomplete="off">
+              </div>
+              <div class="field"><label for="audit-area">Área</label><select id="audit-area"></select></div>
+              <div class="field"><label for="audit-action">Ação</label><select id="audit-action"></select></div>
+              <div class="field"><label for="audit-actor">Quem</label><select id="audit-actor"></select></div>
+              <button class="secondary-button" id="audit-clear" type="button">Limpar filtros</button>
+            </div>
+            <p class="dashboard-empty" id="audit-empty" hidden>Nenhum registro encontrado.</p>
+            <div class="user-table-scroll">
+              <table id="audit-table" hidden>
+                <thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">O que foi feito</th></tr></thead>
+                <tbody id="audit-list"></tbody>
+              </table>
+            </div>
+          </section>
+          <dialog class="login-dialog audit-dialog" id="audit-dialog" aria-labelledby="audit-title">
+            <div class="login-panel">
+              <button class="icon-button close-button" id="close-audit" type="button" aria-label="Fechar detalhes"><span aria-hidden="true">×</span></button>
+              <h2 id="audit-title" tabindex="-1">Detalhes da ação</h2>
+              <dl class="audit-detail">
+                <div><dt>Quando</dt><dd id="audit-detail-time"></dd></div>
+                <div><dt>Quem</dt><dd id="audit-detail-actor"></dd></div>
+                <div><dt>Área</dt><dd id="audit-detail-area"></dd></div>
+                <div><dt>Ação</dt><dd id="audit-detail-action"></dd></div>
+              </dl>
+              <p id="audit-detail-description"></p>
+            </div>
+          </dialog>
         </section>
 
         <section class="users-workspace" id="users-view" hidden>
@@ -236,25 +314,13 @@
                 <label for="new-role">Perfil de acesso</label>
                 <select id="new-role" required>
                   <option value="">Selecione o perfil</option>
-                  <option value="coordinator">Diretoria</option>
                 </select>
               </div>
             </div>
             <fieldset class="permissions">
               <legend>Permissões</legend>
               <p id="permission-summary">Selecione um perfil para ver as permissões concedidas.</p>
-              <div class="permission-switches" id="coordinator-permissions" hidden>
-                <label class="switch">
-                  <input type="checkbox" role="switch" checked disabled>
-                  <span class="switch-track" aria-hidden="true"></span>
-                  <span>Visão geral</span>
-                </label>
-                <label class="switch">
-                  <input type="checkbox" role="switch" checked disabled>
-                  <span class="switch-track" aria-hidden="true"></span>
-                  <span>Usuários / Acessos (desktop)</span>
-                </label>
-              </div>
+              <div class="permission-switches" id="coordinator-permissions" hidden></div>
             </fieldset>
             <div class="enrollment-actions">
               <p id="enrollment-status" class="form-message" role="status"></p>

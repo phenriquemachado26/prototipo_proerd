@@ -13,6 +13,8 @@ const adminSidebar = byId("admin-sidebar");
 const usersStorage = "proerd:prototype:users";
 const coordinator = "coordinator";
 const directorateLabel = "Diretoria";
+const areaLabels = { overview: "Visão geral", profiles: "Perfis / Acesso", users: "Usuários / Acessos", audit: "Auditoria" };
+const directorate = { id: coordinator, name: directorateLabel, permissions: Object.keys(areaLabels), fixed: true };
 
 function fictitiousCpf(base) {
   const sum = Array.from(base).reduce((total, digit, position) => total + Number(digit) * (10 - position), 0);
@@ -143,12 +145,14 @@ function withMainCoordinator(existing) {
   return { [user.cpf]: user, ...existing };
 }
 
-function readUsers(value) {
+function readState(value) {
   const parsed = JSON.parse(value ?? "{}");
-  if (parsed.version === 3) return parsed.records;
-  if (parsed.version === 2) return withAdditionalInactive(parsed.records);
-  if (parsed.version === 1) return withAdditionalInactive(withMainCoordinator(parsed.records));
-  return initialUsers(parsed);
+  if (parsed.version === 4) return parsed;
+  let records = parsed.records;
+  if (parsed.version === 2) records = withAdditionalInactive(records);
+  else if (parsed.version === 1) records = withAdditionalInactive(withMainCoordinator(records));
+  else if (parsed.version !== 3) records = initialUsers(parsed);
+  return { records, profiles: {}, audit: [] };
 }
 
 const directoryRecord = location.protocol === "file:"
@@ -174,23 +178,38 @@ let account = null;
 let view = "overview";
 let lookupRecord = null;
 let users = initialUsers();
+let profiles = {};
+let auditLog = [];
 let userTab = "all";
 let usersPage = 1;
 let editorMode = "";
 
 try {
-  users = readUsers(localStorage.getItem(usersStorage));
+  applyState(readState(localStorage.getItem(usersStorage)));
 } catch {
   statusMessage("form-message", "Os cadastros deste navegador não puderam ser carregados.");
 }
 
-function saveUsers(updated) {
-  localStorage.setItem(usersStorage, JSON.stringify({ version: 3, records: updated }));
-  users = updated;
+function applyState(state) {
+  users = state.records;
+  profiles = state.profiles;
+  auditLog = state.audit;
 }
 
-function persistUser(user) {
-  saveUsers({ ...users, [user.cpf]: user });
+function auditEntry(area, action, detail, actor = account) {
+  return { time: new Date().toISOString(), actor: actor?.name ?? "Sistema", area, action, detail };
+}
+
+function saveState(changes, entry) {
+  const updated = {
+    version: 4, records: users, profiles, audit: entry ? [entry, ...auditLog] : auditLog, ...changes,
+  };
+  localStorage.setItem(usersStorage, JSON.stringify(updated));
+  applyState(updated);
+}
+
+function persistUser(user, entry) {
+  saveState({ records: { ...users, [user.cpf]: user } }, entry);
 }
 
 function formatRe(value) {
@@ -288,7 +307,7 @@ for (const option of accessOptions.querySelectorAll("[data-demo]")) {
 }
 
 function restoreInitialState() {
-  users = initialUsers();
+  applyState({ records: initialUsers(), profiles: {}, audit: [] });
   if (dialog.open) dialog.close();
   signOut();
 }
@@ -311,10 +330,10 @@ window.addEventListener("storage", (event) => {
     return;
   }
   const previousAccount = account && users[account.cpf];
-  users = readUsers(event.newValue);
+  applyState(readState(event.newValue));
   if (previousAccount) {
     const updated = users[previousAccount.cpf];
-    if (!updated || updated.inactive) {
+    if (!isActiveAccount(updated)) {
       signOut();
       return;
     }
@@ -341,28 +360,53 @@ cpf.addEventListener("input", () => {
 
 cpf.addEventListener("invalid", () => cpf.setCustomValidity("Informe um CPF com 11 dígitos."));
 
-function hasCoordinatorAccess() {
-  return Boolean(account && !account.firstAccess && !account.inactive && account.role === coordinator);
+function profileFor(id) {
+  return id === coordinator ? directorate : profiles[id];
+}
+
+function isActiveAccount(user) {
+  const profile = profileFor(user?.role);
+  return Boolean(user && !user.pending && !user.inactive && profile && !profile.inactive);
+}
+
+function hasArea(area) {
+  return isActiveAccount(account) && !account.firstAccess
+    && (area === "overview" || desktop.matches) && profileFor(account.role).permissions.includes(area);
+}
+
+function canAssignProfile(profile) {
+  return Boolean(profile && account && (account.role === coordinator || (!profile.fixed
+    && profile.permissions.every((area) => profileFor(account.role).permissions.includes(area)))));
+}
+
+function canChangeUser(user) {
+  return Boolean(canManageUsers() && user && (user.pending || canAssignProfile(profileFor(user.role))));
 }
 
 function canManageUsers() {
-  return hasCoordinatorAccess() && desktop.matches;
+  return hasArea("users");
 }
 
 function setView(next, focus = true) {
-  const available = { overview: hasCoordinatorAccess(), users: canManageUsers() };
+  const available = Object.fromEntries(Object.keys(areaLabels).map((area) => [area, hasArea(area)]));
   view = available[next] ? next : Object.keys(available).find((name) => available[name]) ?? "unavailable";
-  for (const name of ["overview", "users", "unavailable"]) {
+  for (const name of [...Object.keys(areaLabels), "unavailable"]) {
     byId(name + "-view").hidden = view !== name;
   }
-  byId("overview-nav").hidden = !available.overview;
-  byId("users-menu").hidden = !available.users;
+  byId("management-menu").hidden = !available.profiles && !available.users && !available.audit;
   for (const item of document.querySelectorAll(".admin-nav [data-view]")) {
+    item.hidden = !available[item.dataset.view];
     if (item.dataset.view === view) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
+  if (!available.users && (lookupDialog.open || result.open || !enrollment.hidden)) closeEditor();
+  if (!available.profiles && profileDialog.open) profileDialog.close();
+  if (!available.audit && auditDialog.open) auditDialog.close();
+  if (account) statusMessage("account-role", profileFor(account.role)?.name ?? "");
   if (view === "users") renderUsers();
   if (view === "overview") renderOverview();
+  if (view === "profiles") renderProfiles();
+  if (view === "audit") renderAudit();
   if (focus) byId(view + "-view").querySelector("h1").focus();
 }
 
@@ -379,7 +423,6 @@ function showAccount() {
     return;
   }
   statusMessage("account-name", account.name);
-  statusMessage("account-role", directorateLabel);
   setView("overview");
 }
 
@@ -402,11 +445,13 @@ loginForm.addEventListener("submit", async (event) => {
       statusMessage("form-message", "CPF ou senha inválidos.");
       return;
     }
-    if (stored && (!users[enteredCpf] || users[enteredCpf].inactive)) {
+    const authenticated = stored ? users[enteredCpf] : user;
+    if (!isActiveAccount(authenticated)) {
       statusMessage("form-message", "Este acesso está indisponível. Consulte o responsável pelo cadastro.");
       return;
     }
-    account = users[enteredCpf] ?? user;
+    saveState({}, auditEntry("Acesso", "Entrada no sistema", "Entrou com o perfil " + profileFor(authenticated.role).name + ".", authenticated));
+    account = authenticated;
     dialog.close();
     showAccount();
   } catch {
@@ -465,7 +510,8 @@ requestForm.addEventListener("submit", async (event) => {
     return;
   }
   try {
-    persistUser({ ...record, pending: true });
+    persistUser({ ...record, pending: true }, auditEntry(areaLabels.users, "Solicitação enviada",
+      "Solicitou acesso com o RE " + record.re + ".", record));
     requestForm.reset();
     statusMessage("request-status", "Solicitação enviada para análise.");
   } catch {
@@ -497,8 +543,8 @@ changeForm.addEventListener("submit", async (event) => {
       return;
     }
     const updated = await withPassword({ ...pendingAccount, firstAccess: false }, enteredPassword);
-    if (account !== pendingAccount) return;
-    persistUser(updated);
+    if (account !== pendingAccount || !isActiveAccount(account)) return;
+    persistUser(updated, auditEntry("Acesso", "Senha alterada", "Concluiu a troca de senha do primeiro acesso."));
     account = updated;
     changeForm.reset();
     setPasswordVisibility(newPassword, false);
@@ -517,6 +563,8 @@ function signOut() {
   setPasswordVisibility(newPassword, false);
   statusMessage("change-status", "");
   closeEditor();
+  if (profileDialog.open) profileDialog.close();
+  if (auditDialog.open) auditDialog.close();
   byId("users-search").value = "";
   byId("users-page-size").value = "10";
   statusMessage("users-status", "");
@@ -525,7 +573,15 @@ function signOut() {
 }
 
 for (const logout of document.querySelectorAll("[data-logout]")) {
-  logout.addEventListener("click", signOut);
+  logout.addEventListener("click", () => {
+    try {
+      if (account) saveState({}, auditEntry("Acesso", "Saída do sistema", "Encerrou a sessão."));
+    } catch {
+      statusMessage("form-message", "Não foi possível registrar a saída neste navegador.");
+    } finally {
+      signOut();
+    }
+  });
 }
 
 function setAdminMenu(expanded) {
@@ -550,11 +606,12 @@ for (const link of document.querySelectorAll("[data-view]")) {
 }
 
 desktop.addEventListener("change", () => {
-  if (!desktop.matches) closeEditor();
-  if (account && !account.firstAccess) setView(view, view === "users");
+  if (account && !account.firstAccess) setView(view);
 });
 
 const lookupDialog = byId("lookup-dialog");
+const profileDialog = byId("profile-dialog");
+const auditDialog = byId("audit-dialog");
 const lookupForm = byId("lookup-form");
 const reInput = byId("registration-re");
 const enrollment = byId("enrollment-form");
@@ -569,12 +626,51 @@ const usersPagination = byId("users-pagination");
 const pageButtons = Array.from(usersPagination.querySelectorAll("[data-page-action]"));
 const tabs = Array.from(document.querySelectorAll("[data-user-tab]"));
 
+function buildSwitch(label, checked, disabled) {
+  const control = document.createElement("label");
+  control.className = "switch";
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  input.disabled = disabled;
+  input.setAttribute("role", "switch");
+  input.setAttribute("aria-label", label);
+  const track = document.createElement("span");
+  track.className = "switch-track";
+  track.setAttribute("aria-hidden", "true");
+  control.append(input, track);
+  return { control, input };
+}
+
+function permissionControls(container, permissions, editable) {
+  container.replaceChildren();
+  for (const [area, label] of Object.entries(areaLabels)) {
+    const { control, input } = buildSwitch(label, permissions.includes(area),
+      !editable || !profileFor(account.role).permissions.includes(area));
+    input.name = "permissions";
+    input.value = area;
+    control.append(document.createTextNode(label));
+    container.append(control);
+  }
+}
+
 function updatePermissions() {
-  const isCoordinator = newRole.value === coordinator;
-  byId("coordinator-permissions").hidden = !isCoordinator;
-  statusMessage("permission-summary", isCoordinator
-    ? "A Diretoria tem acesso a todas as funcionalidades. As permissões deste perfil são fixas."
-    : "Selecione um perfil para ver as permissões.");
+  const profile = profileFor(newRole.value);
+  const controls = byId("coordinator-permissions");
+  controls.hidden = !profile;
+  if (profile) permissionControls(controls, profile.permissions, false);
+  else controls.replaceChildren();
+  statusMessage("permission-summary", !profile ? "Selecione um perfil para ver as permissões."
+    : profile.fixed ? "A Diretoria tem acesso a todas as funcionalidades. As permissões deste perfil são fixas."
+      : "Os acessos deste perfil são definidos em Perfis / Acesso.");
+}
+
+function setRoleOptions(current) {
+  const options = [directorate, ...Object.values(profiles)]
+    .filter((profile) => canAssignProfile(profile) && (!profile.inactive || profile.id === current))
+    .map((profile) => new Option(profile.name + (profile.inactive ? " (inativo)" : ""), profile.id));
+  newRole.replaceChildren(new Option("Selecione o perfil", ""), ...options);
+  newRole.value = current ?? "";
 }
 
 function clearEnrollment() {
@@ -631,7 +727,7 @@ function openEditor(militaryRecord, mode) {
   }
   lookupRecord = militaryRecord;
   additionalEmail.value = militaryRecord.additionalEmail ?? "";
-  newRole.value = militaryRecord.role ?? "";
+  setRoleOptions(militaryRecord.role);
   updatePermissions();
   statusMessage("editor-title", mode === "edit" ? "Editar usuário" : mode === "approve" ? "Analisar solicitação" : "Dados do usuário");
   saveUser.textContent = mode === "edit" ? "Salvar alterações" : mode === "approve" ? "Aprovar acesso" : "Confirmar cadastro";
@@ -767,13 +863,15 @@ function userCategory(user) {
 
 function renderOverview() {
   const counts = { registered: 0, pending: 0, inactive: 0 };
+  const canSeePending = profileFor(account.role).permissions.includes("users");
+  byId("overview-pending-panel").hidden = !canSeePending;
   const pendingRows = byId("overview-pending-list");
   pendingRows.replaceChildren();
   for (const user of Object.values(users)) {
     if (!user.re) continue;
     const category = userCategory(user);
     counts[category] += 1;
-    if (category === "pending") {
+    if (category === "pending" && canSeePending) {
       const row = pendingRows.insertRow();
       row.insertCell().textContent = user.name;
       row.insertCell().textContent = user.re;
@@ -822,26 +920,18 @@ function rowButton(label, action, icon) {
 }
 
 function activationSwitch(user) {
-  const label = document.createElement("label");
-  label.className = "switch row-switch";
-  label.title = user.inactive ? "Reativar acesso" : "Inativar acesso";
-  const input = document.createElement("input");
-  input.type = "checkbox";
-  input.checked = !user.inactive;
-  input.setAttribute("role", "switch");
-  input.setAttribute("aria-label", "Acesso ativo: " + user.name);
-  const track = document.createElement("span");
-  track.className = "switch-track";
-  track.setAttribute("aria-hidden", "true");
-  label.append(input, track);
+  const { control, input } = buildSwitch("Acesso ativo: " + user.name, !user.inactive, !canChangeUser(user));
+  control.classList.add("row-switch");
+  control.title = user.inactive ? "Reativar acesso" : "Inativar acesso";
   input.addEventListener("change", () => {
-    if (!canManageUsers() || !users[user.cpf]) {
+    if (!canChangeUser(users[user.cpf])) {
       input.checked = !user.inactive;
       return;
     }
     const active = input.checked;
     try {
-      persistUser({ ...users[user.cpf], inactive: !active });
+      persistUser({ ...users[user.cpf], inactive: !active }, auditEntry(areaLabels.users,
+        active ? "Usuário reativado" : "Usuário inativado", user.name + " (RE " + user.re + ")."));
       if (account.cpf === user.cpf && !active) {
         signOut();
         return;
@@ -855,11 +945,11 @@ function activationSwitch(user) {
       statusMessage("users-status", "Não foi possível alterar o status do usuário.");
     }
   });
-  return label;
+  return control;
 }
 
 function deleteUser(user) {
-  if (!canManageUsers() || !users[user.cpf]) return;
+  if (!canChangeUser(users[user.cpf])) return;
   if (account.cpf === user.cpf) {
     statusMessage("users-status", "Você não pode excluir a própria conta.");
     return;
@@ -869,7 +959,8 @@ function deleteUser(user) {
   try {
     const updated = { ...users };
     delete updated[user.cpf];
-    saveUsers(updated);
+    saveState({ records: updated }, auditEntry(areaLabels.users,
+      user.pending ? "Solicitação excluída" : "Usuário excluído", user.name + " (RE " + user.re + ")."));
     if (lookupRecord?.cpf === user.cpf) closeEditor();
     renderUsers();
     statusMessage("users-status", user.pending ? "Solicitação excluída." : "Usuário excluído.");
@@ -889,7 +980,7 @@ function renderUsers() {
   for (const user of Object.values(users)) {
     const tab = userCategory(user);
     if (!user.re || (userTab !== "all" && tab !== userTab)) continue;
-    const role = user.pending ? "A definir" : directorateLabel;
+    const role = user.pending ? "A definir" : profileFor(user.role)?.name ?? "Perfil indisponível";
     const status = userStatus(user);
     if (query) {
       const matches = statusQuery
@@ -916,13 +1007,17 @@ function renderUsers() {
     actions.className = "row-actions";
     if (!user.pending) actions.append(activationSwitch(user));
     const remove = rowButton("Excluir", () => deleteUser(user), "trash");
-    if (user.cpf === account?.cpf) {
+    const editable = canChangeUser(user);
+    if (!editable || user.cpf === account?.cpf) {
       remove.disabled = true;
-      remove.title = "Você não pode excluir a própria conta.";
+      remove.title = editable ? "Você não pode excluir a própria conta." : "Sem permissão para excluir este usuário.";
     }
-    actions.append(rowButton(user.pending ? "Analisar" : "Editar", () => {
-      if (canManageUsers() && users[user.cpf]) openEditor(users[user.cpf], user.pending ? "approve" : "edit");
-    }, user.pending ? null : "edit"), remove);
+    const edit = rowButton(user.pending ? "Analisar" : "Editar", () => {
+      const current = users[user.cpf];
+      if (canChangeUser(current)) openEditor(current, current.pending ? "approve" : "edit");
+    }, user.pending ? null : "edit");
+    edit.disabled = !editable;
+    actions.append(edit, remove);
     row.insertCell().append(actions);
   }
   const emptyMessage = {
@@ -955,10 +1050,15 @@ function renderUsers() {
 
 enrollment.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!canManageUsers() || !lookupRecord || newRole.value !== coordinator) return;
+  if (!canManageUsers() || !lookupRecord) return;
   const enrollingAccount = account;
   const record = lookupRecord;
   const mode = editorMode;
+  const profile = profileFor(newRole.value);
+  if (!canAssignProfile(profile) || (profile.inactive && (mode !== "edit" || record.role !== profile.id))) {
+    statusMessage("enrollment-status", "Selecione um perfil ativo ao qual você pode conceder acesso.");
+    return;
+  }
   const extraEmail = additionalEmail.value.trim();
   if (extraEmail && [record.corporateEmail, record.personalEmail].includes(extraEmail.toLowerCase())) {
     statusMessage("enrollment-status", "O 2º e-mail particular deve ser diferente dos e-mails já cadastrados.");
@@ -972,12 +1072,16 @@ enrollment.addEventListener("submit", async (event) => {
   try {
     if (mode === "edit") {
       const existing = users[record.cpf];
-      if (!existing || existing.pending) {
+      if (!canChangeUser(existing) || existing.pending) {
         statusMessage("enrollment-status", "O cadastro não está mais disponível para edição.");
         return;
       }
       const updated = { ...existing, ...changes };
-      persistUser(updated);
+      const revisions = [];
+      if (existing.role !== updated.role) revisions.push("Perfil de " + (profileFor(existing.role)?.name ?? "indisponível") + " para " + profile.name + ".");
+      if ((existing.additionalEmail ?? "") !== extraEmail) revisions.push("Segundo e-mail particular alterado.");
+      const detail = revisions.length ? revisions.join(" ") : "Cadastro salvo sem mudanças nos campos editáveis.";
+      persistUser(updated, auditEntry(areaLabels.users, "Usuário editado", updated.name + " (RE " + updated.re + "). " + detail));
       closeEditor();
       renderUsers();
       statusMessage("users-status", "Alterações salvas.");
@@ -996,11 +1100,13 @@ enrollment.addEventListener("submit", async (event) => {
     }, temporary);
     if (account !== enrollingAccount || !canManageUsers() || lookupRecord !== record || editorMode !== mode || view !== "users") return;
     const existing = registeredDirectoryUser(user);
-    if (mode === "approve" ? !existing?.pending : Boolean(existing)) {
+    if (!canAssignProfile(profileFor(user.role)) || profileFor(user.role).inactive
+      || (mode === "approve" ? !existing?.pending : Boolean(existing))) {
       statusMessage("enrollment-status", "O cadastro foi alterado. Reabra o formulário antes de continuar.");
       return;
     }
-    persistUser(user);
+    persistUser(user, auditEntry(areaLabels.users, mode === "approve" ? "Solicitação aprovada" : "Usuário cadastrado",
+      user.name + " (RE " + user.re + ") recebeu o perfil " + profileFor(user.role).name + "."));
     closeEditor();
     usersSearch.value = "";
     selectUsersTab("registered");
@@ -1034,5 +1140,212 @@ byId("copy-password").addEventListener("click", async () => {
   }
   if (!result.open || temporaryPassword.value !== value) return;
   if (!copied) temporaryPassword.select();
+  if (copied) {
+    try {
+      saveState({}, auditEntry(areaLabels.users, "Senha provisória copiada",
+        "Copiou a senha provisória do cadastro de " + byId("access-user-name").textContent + "."));
+    } catch {
+      statusMessage("copy-status", "Senha copiada. A ação não pôde ser registrada.");
+      return;
+    }
+  }
   statusMessage("copy-status", copied ? "Senha copiada." : "Senha selecionada. Use Ctrl+C para copiar.");
+});
+
+const profileForm = byId("profile-form");
+const profileName = byId("profile-name");
+let editingProfile = "";
+
+function permissionDescription(permissions) {
+  return permissions.length ? permissions.map((area) => areaLabels[area]).join(", ") : "Sem acessos";
+}
+
+function openProfileEditor(profile) {
+  if (!hasArea("profiles") || (profile && (profile.fixed || !canAssignProfile(profile)))) return;
+  editingProfile = profile?.id ?? "";
+  profileName.value = profile?.name ?? "";
+  permissionControls(byId("profile-permissions"), profile?.permissions ?? [], true);
+  statusMessage("profile-title", profile ? "Editar perfil" : "Incluir perfil");
+  statusMessage("profile-status", "");
+  profileDialog.showModal();
+}
+
+byId("new-profile").addEventListener("click", () => openProfileEditor());
+byId("close-profile").addEventListener("click", () => profileDialog.close());
+profileDialog.addEventListener("click", (event) => {
+  if (event.target === profileDialog) profileDialog.close();
+});
+
+profileForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!profileDialog.open || !hasArea("profiles")) return;
+  const existing = editingProfile ? profiles[editingProfile] : null;
+  if (editingProfile && (!existing || !canAssignProfile(existing))) {
+    statusMessage("profile-status", "Este perfil não está disponível para edição.");
+    return;
+  }
+  const name = profileName.value.trim();
+  if (!name) {
+    statusMessage("profile-status", "Informe o nome do perfil.");
+    return;
+  }
+  if ([directorate, ...Object.values(profiles)].some((profile) => profile.id !== existing?.id
+    && normalizeSearch(profile.name) === normalizeSearch(name))) {
+    statusMessage("profile-status", "Já existe um perfil com esse nome.");
+    return;
+  }
+  const selected = new FormData(profileForm).getAll("permissions");
+  const permissions = profileFor(account.role).permissions.filter((area) => selected.includes(area));
+  const id = existing?.id ?? crypto.randomUUID();
+  const profile = { id, name, permissions, inactive: existing?.inactive ?? false };
+  const detail = existing
+    ? "Perfil " + existing.name + " atualizado para " + name + ". Acessos anteriores: " + permissionDescription(existing.permissions) + ". Novos acessos: " + permissionDescription(permissions) + "."
+    : "Perfil " + name + " criado com os acessos: " + permissionDescription(permissions) + ".";
+  try {
+    saveState({ profiles: { ...profiles, [id]: profile } },
+      auditEntry(areaLabels.profiles, existing ? "Perfil editado" : "Perfil criado", detail));
+    profileDialog.close();
+    statusMessage("profiles-status", existing ? "Perfil atualizado." : "Perfil criado.");
+    setView("profiles", false);
+  } catch {
+    statusMessage("profile-status", "Não foi possível salvar o perfil neste navegador.");
+  }
+});
+
+function deleteProfile(profile) {
+  if (!hasArea("profiles") || !profiles[profile.id] || !canAssignProfile(profiles[profile.id])) return;
+  if (Object.values(users).some((user) => user.role === profile.id)) {
+    statusMessage("profiles-status", "Altere o perfil dos usuários vinculados antes de excluir " + profile.name + ".");
+    return;
+  }
+  if (!window.confirm("Excluir o perfil " + profile.name + "?")) return;
+  const updated = { ...profiles };
+  delete updated[profile.id];
+  try {
+    saveState({ profiles: updated }, auditEntry(areaLabels.profiles, "Perfil excluído", "Perfil " + profile.name + " excluído."));
+    renderProfiles();
+    statusMessage("profiles-status", "Perfil excluído.");
+    byId("new-profile").focus();
+  } catch {
+    statusMessage("profiles-status", "Não foi possível excluir o perfil neste navegador.");
+  }
+}
+
+function profileSwitch(profile, editable) {
+  const { control, input } = buildSwitch("Perfil ativo: " + profile.name, !profile.inactive, !editable);
+  control.classList.add("row-switch");
+  input.addEventListener("change", () => {
+    const current = profiles[profile.id];
+    const active = input.checked;
+    if (!hasArea("profiles") || !current || !canAssignProfile(current)) {
+      input.checked = !active;
+      return;
+    }
+    try {
+      saveState({ profiles: { ...profiles, [profile.id]: { ...current, inactive: !active } } },
+        auditEntry(areaLabels.profiles, active ? "Perfil reativado" : "Perfil inativado",
+          "Perfil " + current.name + (active ? " reativado." : " inativado. Os usuários vinculados ficam sem acesso enquanto o perfil estiver inativo.")));
+      if (!isActiveAccount(account)) {
+        signOut();
+        return;
+      }
+      renderProfiles();
+      statusMessage("profiles-status", active ? "Perfil reativado." : "Perfil inativado.");
+      byId("new-profile").focus();
+    } catch {
+      input.checked = !active;
+      statusMessage("profiles-status", "Não foi possível alterar o status do perfil.");
+    }
+  });
+  return control;
+}
+
+function renderProfiles() {
+  const list = byId("profiles-list");
+  list.replaceChildren();
+  for (const profile of [directorate, ...Object.values(profiles)]) {
+    const row = list.insertRow();
+    row.insertCell().textContent = profile.name;
+    row.insertCell().textContent = profile.fixed ? "Acesso completo" : permissionDescription(profile.permissions);
+    row.insertCell().append(statusBadge(profile.inactive ? "Inativo" : "Ativo", profile.inactive ? "inactive" : "active"));
+    const cell = row.insertCell();
+    if (profile.fixed) {
+      cell.textContent = "Perfil fixo";
+      continue;
+    }
+    const editable = canAssignProfile(profile);
+    const actions = document.createElement("div");
+    const edit = rowButton("Editar", () => {
+      const current = profiles[profile.id];
+      if (current) openProfileEditor(current);
+    }, "edit");
+    const remove = rowButton("Excluir", () => deleteProfile(profile), "trash");
+    edit.disabled = !editable;
+    remove.disabled = !editable;
+    actions.className = "row-actions";
+    actions.append(profileSwitch(profile, editable), edit, remove);
+    cell.append(actions);
+  }
+}
+
+const auditSearch = byId("audit-search");
+const auditArea = byId("audit-area");
+const auditAction = byId("audit-action");
+const auditActor = byId("audit-actor");
+const auditTime = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short", timeStyle: "medium", timeZone: "America/Sao_Paulo",
+});
+
+function filterAudit(entries, select, key) {
+  const selected = select.value;
+  const values = [...new Set(entries.map((entry) => entry[key]))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  select.replaceChildren(new Option("Todos", ""), ...values.map((value) => new Option(value, value)));
+  select.value = values.includes(selected) ? selected : "";
+  return select.value ? entries.filter((entry) => entry[key] === select.value) : entries;
+}
+
+function renderAudit() {
+  const byArea = filterAudit(auditLog, auditArea, "area");
+  const byAction = filterAudit(byArea, auditAction, "action");
+  const byActor = filterAudit(byAction, auditActor, "actor");
+  const query = normalizeSearch(auditSearch.value);
+  const rows = byId("audit-list");
+  rows.replaceChildren();
+  for (const entry of byActor) {
+    const when = auditTime.format(new Date(entry.time));
+    if (query && ![when, entry.actor, entry.area, entry.action, entry.detail]
+      .some((value) => normalizeSearch(value).includes(query))) continue;
+    const row = rows.insertRow();
+    row.insertCell().textContent = when;
+    row.insertCell().textContent = entry.actor;
+    const action = document.createElement("div");
+    action.className = "audit-action";
+    action.append(entry.action, rowButton("Ver detalhes", () => showAuditDetails(entry), "clipboard"));
+    row.insertCell().append(action);
+  }
+  byId("audit-empty").hidden = rows.rows.length > 0;
+  byId("audit-table").hidden = rows.rows.length === 0;
+}
+
+function showAuditDetails(entry) {
+  if (!hasArea("audit")) return;
+  statusMessage("audit-detail-time", auditTime.format(new Date(entry.time)));
+  statusMessage("audit-detail-actor", entry.actor);
+  statusMessage("audit-detail-area", entry.area);
+  statusMessage("audit-detail-action", entry.action);
+  statusMessage("audit-detail-description", entry.detail);
+  auditDialog.showModal();
+  byId("audit-title").focus();
+}
+
+auditSearch.addEventListener("input", renderAudit);
+for (const filter of [auditArea, auditAction, auditActor]) filter.addEventListener("change", renderAudit);
+byId("audit-clear").addEventListener("click", () => {
+  for (const field of [auditSearch, auditArea, auditAction, auditActor]) field.value = "";
+  renderAudit();
+  auditSearch.focus();
+});
+byId("close-audit").addEventListener("click", () => auditDialog.close());
+auditDialog.addEventListener("click", (event) => {
+  if (event.target === auditDialog) auditDialog.close();
 });
