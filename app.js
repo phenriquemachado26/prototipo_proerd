@@ -12,6 +12,7 @@ const menuToggle = byId("admin-menu-toggle");
 const adminSidebar = byId("admin-sidebar");
 const usersStorage = "proerd:prototype:users";
 const coordinator = "coordinator";
+const directorateLabel = "Diretoria";
 
 function fictitiousCpf(base) {
   const sum = Array.from(base).reduce((total, digit, position) => total + Number(digit) * (10 - position), 0);
@@ -378,7 +379,7 @@ function showAccount() {
     return;
   }
   statusMessage("account-name", account.name);
-  statusMessage("account-role", "Coordenador");
+  statusMessage("account-role", directorateLabel);
   setView("overview");
 }
 
@@ -572,7 +573,7 @@ function updatePermissions() {
   const isCoordinator = newRole.value === coordinator;
   byId("coordinator-permissions").hidden = !isCoordinator;
   statusMessage("permission-summary", isCoordinator
-    ? "O Coordenador tem acesso a todas as funcionalidades. As permissões deste perfil são fixas."
+    ? "A Diretoria tem acesso a todas as funcionalidades. As permissões deste perfil são fixas."
     : "Selecione um perfil para ver as permissões.");
 }
 
@@ -888,7 +889,7 @@ function renderUsers() {
   for (const user of Object.values(users)) {
     const tab = userCategory(user);
     if (!user.re || (userTab !== "all" && tab !== userTab)) continue;
-    const role = user.pending ? "A definir" : "Coordenador";
+    const role = user.pending ? "A definir" : directorateLabel;
     const status = userStatus(user);
     if (query) {
       const matches = statusQuery

@@ -299,7 +299,7 @@ button:disabled { cursor: wait; opacity: .68; }
   flex: none;
   width: var(--icon-size, 22px);
   height: var(--icon-size, 22px);
-  background: url("./assets/admin-icons.png") var(--icon-offset, 0%) center / 1000% 100% no-repeat;
+  background: url("./assets/admin-icons.png?v=2") var(--icon-offset, 0%) center / 1000% 100% no-repeat;
 }
 .icon-users { --icon-offset: 11.111%; }
 .icon-layers { --icon-offset: 22.222%; }
