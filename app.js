@@ -78,6 +78,29 @@ const demoDirectory = Array.from({ length: demoReEnd - demoReStart + 1 }, (_, in
   };
 });
 
+const seedCredential = {
+  salt: "proerd-seed-coordinator-v1",
+  hash: "7d3e4e6a97d5538420e6dcd1af834b42fe4fa5dfe07fef1e60856aa5dab1750f",
+};
+
+function initialUsers(existing = {}) {
+  const occupied = new Set(Object.values(existing).map((user) => user.re));
+  const candidates = [...demoDirectory.slice(80), ...demoDirectory.slice(0, 80)]
+    .filter((record) => !occupied.has(record.re) && !existing[record.cpf]);
+  const seeded = candidates.slice(0, 11).map((record, index) => {
+    const user = index < 8
+      ? { ...record, ...seedCredential, role: coordinator, firstAccess: false, inactive: index >= 3 }
+      : { ...record, pending: true };
+    return [record.cpf, user];
+  });
+  return { ...Object.fromEntries(seeded), ...existing };
+}
+
+function readUsers(value) {
+  const parsed = JSON.parse(value ?? "{}");
+  return parsed.version === 1 ? parsed.records : initialUsers(parsed);
+}
+
 const directoryRecord = location.protocol === "file:"
   ? new Promise((resolve) => {
     const fixture = document.createElement("script");
@@ -100,18 +123,18 @@ const normalizeSearch = (value) => value.normalize("NFD").replace(/[\u0300-\u036
 let account = null;
 let view = "overview";
 let lookupRecord = null;
-let users = Object.create(null);
+let users = initialUsers();
 let userTab = "registered";
 let editorMode = "";
 
 try {
-  users = Object.assign(users, JSON.parse(localStorage.getItem(usersStorage) || "{}"));
+  users = readUsers(localStorage.getItem(usersStorage));
 } catch {
   statusMessage("form-message", "Os cadastros deste navegador não puderam ser carregados.");
 }
 
 function saveUsers(updated) {
-  localStorage.setItem(usersStorage, JSON.stringify(updated));
+  localStorage.setItem(usersStorage, JSON.stringify({ version: 1, records: updated }));
   users = updated;
 }
 
@@ -207,7 +230,7 @@ for (const option of accessOptions.querySelectorAll("[data-demo]")) {
 }
 
 function restoreInitialState() {
-  users = Object.create(null);
+  users = initialUsers();
   if (dialog.open) dialog.close();
   signOut();
 }
@@ -230,7 +253,7 @@ window.addEventListener("storage", (event) => {
     return;
   }
   const previousAccount = account && users[account.cpf];
-  users = JSON.parse(event.newValue);
+  users = readUsers(event.newValue);
   if (previousAccount) {
     const updated = users[previousAccount.cpf];
     if (!updated || updated.inactive) {
@@ -699,16 +722,16 @@ function activationSwitch(user) {
 
 function deleteUser(user) {
   if (!canManageUsers() || !users[user.cpf]) return;
+  if (account.cpf === user.cpf) {
+    statusMessage("users-status", "Você não pode excluir a própria conta.");
+    return;
+  }
   const message = user.pending ? "Excluir a solicitação de " : "Excluir o cadastro de ";
   if (!window.confirm(message + user.name + "?")) return;
   try {
     const updated = { ...users };
     delete updated[user.cpf];
     saveUsers(updated);
-    if (account.cpf === user.cpf) {
-      signOut();
-      return;
-    }
     if (lookupRecord?.cpf === user.cpf) closeEditor();
     renderUsers();
     statusMessage("users-status", user.pending ? "Solicitação excluída." : "Usuário excluído.");
@@ -743,9 +766,14 @@ function renderUsers() {
     const actions = document.createElement("div");
     actions.className = "row-actions";
     if (!user.pending) actions.append(activationSwitch(user));
+    const remove = rowButton("Excluir", () => deleteUser(user));
+    if (user.cpf === account?.cpf) {
+      remove.disabled = true;
+      remove.title = "Você não pode excluir a própria conta.";
+    }
     actions.append(rowButton(user.pending ? "Analisar" : "Editar", () => {
       if (canManageUsers() && users[user.cpf]) openEditor(users[user.cpf], user.pending ? "approve" : "edit");
-    }), rowButton("Excluir", () => deleteUser(user)));
+    }), remove);
     row.insertCell().append(actions);
   }
   const emptyMessage = { registered: "Nenhum usuário cadastrado.", pending: "Nenhuma solicitação pendente.", inactive: "Nenhum usuário inativado." };

@@ -489,6 +489,7 @@ button:disabled { cursor: wait; opacity: .68; }
 .user-list tr:last-child td { border-bottom: 0; }
 .row-actions { display: flex; align-items: center; gap: 10px; }
 .row-actions .text-button { min-height: 38px; padding-block: 4px; font-size: .8125rem; }
+.row-actions .text-button:disabled { cursor: default; }
 .row-switch { min-height: 38px; }
 .desktop-only { display: none; }
 
