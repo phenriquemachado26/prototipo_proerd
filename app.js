@@ -124,7 +124,8 @@ let account = null;
 let view = "overview";
 let lookupRecord = null;
 let users = initialUsers();
-let userTab = "registered";
+let userTab = "all";
+let usersPage = 1;
 let editorMode = "";
 
 try {
@@ -460,8 +461,9 @@ function signOut() {
   statusMessage("change-status", "");
   closeEditor();
   byId("users-search").value = "";
+  byId("users-page-size").value = "10";
   statusMessage("users-status", "");
-  selectUsersTab("registered");
+  selectUsersTab("all");
   showAccount();
 }
 
@@ -504,6 +506,9 @@ const additionalEmail = byId("additional-email");
 const result = byId("access-result");
 const temporaryPassword = byId("temporary-password");
 const usersSearch = byId("users-search");
+const usersPageSize = byId("users-page-size");
+const usersPagination = byId("users-pagination");
+const pageButtons = Array.from(usersPagination.querySelectorAll("[data-page-action]"));
 const tabs = Array.from(document.querySelectorAll("[data-user-tab]"));
 
 function updatePermissions() {
@@ -632,6 +637,7 @@ newRole.addEventListener("change", updatePermissions);
 
 function selectUsersTab(tab) {
   userTab = tab;
+  usersPage = 1;
   for (const button of tabs) {
     const selected = button.dataset.userTab === tab;
     button.setAttribute("aria-selected", String(selected));
@@ -665,8 +671,22 @@ byId("user-tabs").addEventListener("keydown", (event) => {
 
 usersSearch.addEventListener("input", () => {
   statusMessage("users-status", "");
+  usersPage = 1;
   renderUsers();
 });
+
+usersPageSize.addEventListener("change", () => {
+  usersPage = 1;
+  renderUsers();
+});
+
+for (const button of pageButtons) {
+  button.addEventListener("click", () => {
+    usersPage = Number(button.dataset.page);
+    renderUsers();
+    if (button.disabled) byId("users-page-summary").focus();
+  });
+}
 
 function userStatus(user) {
   if (user.pending) return "Solicitação pendente";
@@ -747,9 +767,10 @@ function renderUsers() {
   const query = normalizeSearch(usersSearch.value);
   const digitsQuery = /^[0-9-]+$/.test(query) ? digitsOnly(query) : "";
   const statusQuery = ["ativo", "inativo", "pendente"].includes(query);
-  const records = Object.values(users).filter((user) => user.re
-    && (user.pending ? "pending" : user.inactive ? "inactive" : "registered") === userTab);
-  for (const user of records) {
+  const records = [];
+  for (const user of Object.values(users)) {
+    const tab = user.pending ? "pending" : user.inactive ? "inactive" : "registered";
+    if (!user.re || (userTab !== "all" && tab !== userTab)) continue;
     const role = user.pending ? "A definir" : "Coordenador";
     const status = userStatus(user);
     if (query) {
@@ -759,6 +780,14 @@ function renderUsers() {
           || (digitsQuery && digitsOnly(user.re).includes(digitsQuery));
       if (!matches) continue;
     }
+    records.push({ user, role, status });
+  }
+  const pageSize = Number(usersPageSize.value);
+  const lastPage = Math.max(1, Math.ceil(records.length / pageSize));
+  usersPage = Math.min(usersPage, lastPage);
+  const offset = (usersPage - 1) * pageSize;
+  const visible = records.slice(offset, offset + pageSize);
+  for (const { user, role, status } of visible) {
     const row = tbody.insertRow();
     for (const value of [user.name, user.re, role, status]) {
       row.insertCell().textContent = value;
@@ -776,10 +805,30 @@ function renderUsers() {
     }), remove);
     row.insertCell().append(actions);
   }
-  const emptyMessage = { registered: "Nenhum usuário cadastrado.", pending: "Nenhuma solicitação pendente.", inactive: "Nenhum usuário inativado." };
+  const emptyMessage = {
+    all: "Nenhum registro de acesso.",
+    registered: "Nenhum usuário cadastrado.",
+    pending: "Nenhuma solicitação pendente.",
+    inactive: "Nenhum usuário inativado.",
+  };
   statusMessage("empty-users", query ? "Nenhum resultado para esta busca." : emptyMessage[userTab]);
-  byId("empty-users").hidden = tbody.rows.length > 0;
-  byId("users-table").hidden = tbody.rows.length === 0;
+  byId("empty-users").hidden = records.length > 0;
+  byId("users-table").hidden = records.length === 0;
+  usersPagination.hidden = records.length === 0;
+  statusMessage("users-page-summary", records.length
+    ? (offset + 1) + "–" + (offset + visible.length) + " de " + records.length + " · Página " + usersPage + " de " + lastPage
+    : "");
+  const destinations = {
+    first: 1,
+    previous: Math.max(1, usersPage - 1),
+    next: Math.min(lastPage, usersPage + 1),
+    last: lastPage,
+  };
+  for (const button of pageButtons) {
+    const destination = destinations[button.dataset.pageAction];
+    button.dataset.page = String(destination);
+    button.disabled = usersPage === destination;
+  }
 }
 
 enrollment.addEventListener("submit", async (event) => {

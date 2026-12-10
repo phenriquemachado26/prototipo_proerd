@@ -478,7 +478,14 @@ button:disabled { cursor: wait; opacity: .68; }
 }
 .user-tabs button:hover { color: #fff0eb; }
 .user-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--accent); }
-.users-search { max-width: 390px; margin-bottom: 9px; }
+.users-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 390px) max-content;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+.users-toolbar .field + .field { margin-top: 0; }
 .user-list p { margin: 0; font-size: .875rem; }
 .user-list #empty-users { padding: 10px 0 4px; }
 .user-list #users-status:not(:empty) { margin: 6px 0; }
@@ -491,6 +498,18 @@ button:disabled { cursor: wait; opacity: .68; }
 .row-actions .text-button { min-height: 38px; padding-block: 4px; font-size: .8125rem; }
 .row-actions .text-button:disabled { cursor: default; }
 .row-switch { min-height: 38px; }
+.users-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid #40302c;
+}
+.page-buttons { display: flex; gap: 5px; }
+.users-workspace .page-buttons button { min-width: 40px; min-height: 36px; padding: 4px 8px; }
+.page-buttons button:disabled { cursor: default; opacity: .45; }
 .desktop-only { display: none; }
 
 .first-access {

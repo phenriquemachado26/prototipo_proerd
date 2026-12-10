@@ -242,17 +242,30 @@
 
           <section class="admin-card user-list" aria-label="Lista de usuários">
             <div class="user-tabs" id="user-tabs" role="tablist" aria-label="Status do cadastro">
+              <button type="button" role="tab" id="all-tab" data-user-tab="all"
+                aria-selected="true" aria-controls="users-panel">Todos</button>
               <button type="button" role="tab" id="registered-tab" data-user-tab="registered"
-                aria-selected="true" aria-controls="users-panel">Usuários cadastrados</button>
+                aria-selected="false" aria-controls="users-panel" tabindex="-1">Usuários cadastrados</button>
               <button type="button" role="tab" id="pending-tab" data-user-tab="pending"
                 aria-selected="false" aria-controls="users-panel" tabindex="-1">Pendências</button>
               <button type="button" role="tab" id="inactive-tab" data-user-tab="inactive"
                 aria-selected="false" aria-controls="users-panel" tabindex="-1">Usuários inativados</button>
             </div>
-            <div id="users-panel" role="tabpanel" aria-labelledby="registered-tab">
-              <div class="field users-search">
-                <label for="users-search">Buscar usuários</label>
-                <input id="users-search" type="search" placeholder="Nome, RE, perfil ou status" autocomplete="off">
+            <div id="users-panel" role="tabpanel" aria-labelledby="all-tab">
+              <div class="users-toolbar">
+                <div class="field">
+                  <label for="users-search">Buscar usuários</label>
+                  <input id="users-search" type="search" placeholder="Nome, RE, perfil ou status" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="users-page-size">Por página</label>
+                  <select id="users-page-size">
+                    <option value="10" selected>10</option>
+                    <option value="20">20</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                </div>
               </div>
               <p class="form-message" id="users-status" role="status"></p>
               <p id="empty-users">Nenhum usuário cadastrado.</p>
@@ -262,6 +275,15 @@
                   <tbody id="users-list"></tbody>
                 </table>
               </div>
+              <nav class="users-pagination" id="users-pagination" aria-label="Paginação de usuários" hidden>
+                <p id="users-page-summary" role="status" tabindex="-1"></p>
+                <div class="page-buttons">
+                  <button class="secondary-button" type="button" data-page-action="first" aria-label="Primeira página" disabled>&lt;&lt;</button>
+                  <button class="secondary-button" type="button" data-page-action="previous" aria-label="Página anterior" disabled>&lt;</button>
+                  <button class="secondary-button" type="button" data-page-action="next" aria-label="Próxima página" disabled>&gt;</button>
+                  <button class="secondary-button" type="button" data-page-action="last" aria-label="Última página" disabled>&gt;&gt;</button>
+                </div>
+              </nav>
             </div>
           </section>
         </section>
