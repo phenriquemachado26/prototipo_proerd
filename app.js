@@ -107,17 +107,28 @@ const seedCredential = {
   hash: "7d3e4e6a97d5538420e6dcd1af834b42fe4fa5dfe07fef1e60856aa5dab1750f",
 };
 
-function initialUsers(existing = {}) {
+function availableDirectoryRecords(existing, startRe) {
   const occupied = new Set(Object.values(existing).map((user) => user.re));
-  const candidates = [...demoDirectory.slice(80), ...demoDirectory.slice(0, 80)]
+  const offset = startRe - demoReStart;
+  return [...demoDirectory.slice(offset), ...demoDirectory.slice(0, offset)]
     .filter((record) => !occupied.has(record.re) && !existing[record.cpf]);
-  const seeded = candidates.slice(0, 11).map((record, index) => {
+}
+
+function withAdditionalInactive(existing) {
+  const seeded = availableDirectoryRecords(existing, 126091).slice(0, 2).map((record) => [
+    record.cpf, { ...record, ...seedCredential, role: coordinator, firstAccess: false, inactive: true },
+  ]);
+  return { ...existing, ...Object.fromEntries(seeded) };
+}
+
+function initialUsers(existing = {}) {
+  const seeded = availableDirectoryRecords(existing, 126080).slice(0, 11).map((record, index) => {
     const user = index < 8
       ? { ...record, ...seedCredential, role: coordinator, firstAccess: false, inactive: index >= 3 }
       : { ...record, pending: true };
     return [record.cpf, user];
   });
-  return withMainCoordinator({ ...Object.fromEntries(seeded), ...existing });
+  return withAdditionalInactive(withMainCoordinator({ ...Object.fromEntries(seeded), ...existing }));
 }
 
 function withMainCoordinator(existing) {
@@ -133,8 +144,9 @@ function withMainCoordinator(existing) {
 
 function readUsers(value) {
   const parsed = JSON.parse(value ?? "{}");
-  if (parsed.version === 2) return parsed.records;
-  if (parsed.version === 1) return withMainCoordinator(parsed.records);
+  if (parsed.version === 3) return parsed.records;
+  if (parsed.version === 2) return withAdditionalInactive(parsed.records);
+  if (parsed.version === 1) return withAdditionalInactive(withMainCoordinator(parsed.records));
   return initialUsers(parsed);
 }
 
@@ -172,7 +184,7 @@ try {
 }
 
 function saveUsers(updated) {
-  localStorage.setItem(usersStorage, JSON.stringify({ version: 2, records: updated }));
+  localStorage.setItem(usersStorage, JSON.stringify({ version: 3, records: updated }));
   users = updated;
 }
 
@@ -757,9 +769,11 @@ function renderOverview() {
   for (const user of Object.values(users)) {
     if (user.re) counts[userCategory(user)] += 1;
   }
-  statusMessage("overview-total", counts.registered + counts.pending + counts.inactive);
-  for (const [category, count] of Object.entries(counts)) {
-    statusMessage("overview-" + category, count);
+  const total = counts.registered + counts.pending + counts.inactive;
+  for (const [category, count] of Object.entries({ total, ...counts })) {
+    const metric = byId("overview-" + category);
+    metric.textContent = count;
+    metric.style.setProperty("--metric-share", (total ? count / total * 100 : 0) + "%");
   }
 }
 
