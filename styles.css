@@ -365,11 +365,11 @@ button:disabled { cursor: wait; opacity: .68; }
   min-height: var(--control-height);
   font-size: .875rem;
 }
-.lookup-card { display: grid; grid-template-columns: minmax(115px, 1fr) minmax(0, 2.3fr); align-items: start; gap: 14px; }
-.lookup-card h2 { padding-top: 1px; }
 .lookup-row { display: grid; grid-template-columns: minmax(0, 275px) max-content; align-items: end; gap: 8px; }
-.lookup-card .lookup-row { grid-template-columns: minmax(0, 275px) max-content max-content; }
-.lookup-card .text-button { min-height: var(--control-height); padding-inline: 5px; }
+.lookup-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.users-workspace .lookup-header h2 { margin: 0; }
+.lookup-header .text-button { min-height: 36px; padding: 4px 0; }
+.lookup-card .lookup-row { grid-template-columns: minmax(0, 220px) max-content; }
 .record-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));

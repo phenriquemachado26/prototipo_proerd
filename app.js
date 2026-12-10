@@ -47,7 +47,6 @@ const secondDemoRecord = {
 
 const demoReStart = 126000;
 const demoReEnd = 126100;
-const demoReHint = "REs disponíveis para consulta: 126000 a 126100.";
 const demoGivenNames = ["Ana", "Bruno", "Camila", "Daniel", "Elisa", "Felipe", "Helena", "Igor", "Júlia", "Lucas", "Mariana"];
 const demoFamilyNames = ["Almeida", "Barros", "Campos", "Dias", "Esteves", "Ferreira", "Gomes", "Lima", "Moura", "Ribeiro"];
 const demoRanks = ["Sd PM", "Cb PM", "3º Sgt PM", "2º Sgt PM", "1º Sgt PM"];
@@ -491,6 +490,7 @@ function clearResult() {
 function closeEditor() {
   editorMode = "";
   lookupForm.reset();
+  statusMessage("lookup-status", "");
   byId("lookup-card").hidden = true;
   clearEnrollment();
   clearResult();
@@ -526,7 +526,6 @@ byId("new-user").addEventListener("click", () => {
   closeEditor();
   editorMode = "create";
   byId("lookup-card").hidden = false;
-  statusMessage("lookup-status", demoReHint);
   reInput.focus();
 });
 
@@ -565,7 +564,7 @@ reInput.addEventListener("input", () => {
   else {
     clearEnrollment();
     clearResult();
-    statusMessage("lookup-status", demoReHint);
+    statusMessage("lookup-status", "");
   }
 });
 

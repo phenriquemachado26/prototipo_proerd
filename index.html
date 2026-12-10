@@ -155,15 +155,17 @@
           </div>
 
           <section class="admin-card lookup-card" id="lookup-card" aria-labelledby="lookup-title" hidden>
-            <h2 id="lookup-title">Consultar RE</h2>
+            <div class="lookup-header">
+              <h2 id="lookup-title">Consultar RE</h2>
+              <button class="text-button" type="button" data-cancel-editor>Cancelar</button>
+            </div>
             <form id="lookup-form" method="dialog">
               <div class="lookup-row">
                 <div class="field">
                   <label for="registration-re">Registro de efetivo (RE)</label>
-                  <input id="registration-re" inputmode="numeric" placeholder="127070-2" maxlength="8" required>
+                  <input id="registration-re" inputmode="numeric" placeholder="000000-0" maxlength="8" required>
                 </div>
                 <button class="secondary-button" type="submit">Consultar</button>
-                <button class="text-button" type="button" data-cancel-editor>Cancelar</button>
               </div>
               <p id="lookup-status" class="form-message" role="status"></p>
             </form>
