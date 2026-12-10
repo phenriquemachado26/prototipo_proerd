@@ -306,9 +306,8 @@ window.addEventListener("storage", (event) => {
       return;
     }
     account = updated;
-    if (!account.firstAccess) setView(view, false);
   }
-  if (view === "users" && canManageUsers()) renderUsers();
+  if (account && !account.firstAccess) setView(view, false);
 });
 
 cpf.addEventListener("input", () => {
@@ -350,6 +349,7 @@ function setView(next, focus = true) {
     else item.removeAttribute("aria-current");
   }
   if (view === "users") renderUsers();
+  if (view === "overview") renderOverview();
   if (focus) byId(view + "-view").querySelector("h1").focus();
 }
 
@@ -541,6 +541,7 @@ desktop.addEventListener("change", () => {
   if (account && !account.firstAccess) setView(view, view === "users");
 });
 
+const lookupDialog = byId("lookup-dialog");
 const lookupForm = byId("lookup-form");
 const reInput = byId("registration-re");
 const enrollment = byId("enrollment-form");
@@ -593,9 +594,9 @@ result.addEventListener("close", () => {
 
 function closeEditor() {
   editorMode = "";
+  if (lookupDialog.open) lookupDialog.close();
   lookupForm.reset();
   statusMessage("lookup-status", "");
-  byId("lookup-card").hidden = true;
   clearEnrollment();
   clearResult();
 }
@@ -622,15 +623,28 @@ function openEditor(militaryRecord, mode) {
   statusMessage("editor-title", mode === "edit" ? "Editar usuário" : mode === "approve" ? "Analisar solicitação" : "Dados do usuário");
   saveUser.textContent = mode === "edit" ? "Salvar alterações" : mode === "approve" ? "Aprovar acesso" : "Confirmar cadastro";
   enrollment.hidden = false;
-  if (mode !== "create") byId("editor-title").focus();
+  byId("editor-title").focus();
 }
 
 byId("new-user").addEventListener("click", () => {
   if (!canManageUsers()) return;
   closeEditor();
   editorMode = "create";
-  byId("lookup-card").hidden = false;
-  reInput.focus();
+  lookupDialog.showModal();
+});
+
+byId("close-lookup").addEventListener("click", () => lookupDialog.close());
+lookupDialog.addEventListener("click", (event) => {
+  if (event.target === lookupDialog) lookupDialog.close();
+});
+lookupDialog.addEventListener("close", () => {
+  if (lookupDialog.open) return;
+  lookupForm.reset();
+  statusMessage("lookup-status", "");
+  if (!lookupRecord && editorMode === "create") {
+    editorMode = "";
+    if (view === "users" && canManageUsers()) byId("new-user").focus();
+  }
 });
 
 for (const cancel of document.querySelectorAll("[data-cancel-editor]")) {
@@ -642,11 +656,12 @@ for (const cancel of document.querySelectorAll("[data-cancel-editor]")) {
 
 async function lookup() {
   const enteredRe = reInput.value;
+  if (digitsOnly(enteredRe).length < 6) {
+    statusMessage("lookup-status", "Informe o RE com pelo menos 6 dígitos.");
+    return;
+  }
   const militaryRecord = await findDirectoryRecord(enteredRe);
-  if (!canManageUsers() || editorMode !== "create" || enteredRe !== reInput.value) return;
-  if (lookupRecord?.re === enteredRe) return;
-  clearEnrollment();
-  clearResult();
+  if (!canManageUsers() || !lookupDialog.open || editorMode !== "create" || enteredRe !== reInput.value) return;
   if (!militaryRecord) {
     statusMessage("lookup-status", "RE não localizado. Confira os números informados.");
     return;
@@ -658,18 +673,13 @@ async function lookup() {
       : "Este usuário já foi cadastrado.");
     return;
   }
+  lookupDialog.close();
   openEditor(militaryRecord, "create");
-  statusMessage("lookup-status", "Cadastro localizado.");
 }
 
 reInput.addEventListener("input", () => {
   reInput.value = formatRe(reInput.value);
-  if (reInput.value.length >= 6) lookup();
-  else {
-    clearEnrollment();
-    clearResult();
-    statusMessage("lookup-status", "");
-  }
+  statusMessage("lookup-status", "");
 });
 
 lookupForm.addEventListener("submit", (event) => {
@@ -736,6 +746,21 @@ function userStatus(user) {
   if (user.pending) return "Solicitação pendente";
   if (user.inactive) return "Inativo";
   return user.firstAccess ? "Primeiro acesso pendente" : "Ativo";
+}
+
+function userCategory(user) {
+  return user.pending ? "pending" : user.inactive ? "inactive" : "registered";
+}
+
+function renderOverview() {
+  const counts = { registered: 0, pending: 0, inactive: 0 };
+  for (const user of Object.values(users)) {
+    if (user.re) counts[userCategory(user)] += 1;
+  }
+  statusMessage("overview-total", counts.registered + counts.pending + counts.inactive);
+  for (const [category, count] of Object.entries(counts)) {
+    statusMessage("overview-" + category, count);
+  }
 }
 
 function rowButton(label, action) {
@@ -813,7 +838,7 @@ function renderUsers() {
   const statusQuery = ["ativo", "inativo", "pendente"].includes(query);
   const records = [];
   for (const user of Object.values(users)) {
-    const tab = user.pending ? "pending" : user.inactive ? "inactive" : "registered";
+    const tab = userCategory(user);
     if (!user.re || (userTab !== "all" && tab !== userTab)) continue;
     const role = user.pending ? "A definir" : "Coordenador";
     const status = userStatus(user);

@@ -337,6 +337,25 @@ button:disabled { cursor: wait; opacity: .68; }
 }
 .admin-content { min-width: 0; width: 100%; padding: clamp(12px, 2vw, 24px); }
 .admin-content h1, .first-access h1 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.4rem); letter-spacing: -.035em; }
+.overview-users { margin-top: 20px; }
+.overview-users h2 { margin: 0 0 10px; font-size: 1rem; }
+.overview-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.overview-metric {
+  display: grid;
+  align-content: space-between;
+  gap: 8px;
+  min-height: 100px;
+  padding: 13px 15px;
+  border: 1px solid #4d3330;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #251916, #171312 70%);
+}
+.overview-metric dt { color: var(--muted); font-size: .8125rem; line-height: 1.35; }
+.overview-metric dd { margin: 0; color: var(--accent); font-size: 1.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .admin-card {
   margin: 0 0 16px;
@@ -385,10 +404,8 @@ button:disabled { cursor: wait; opacity: .68; }
   font-size: .875rem;
 }
 .lookup-row { display: grid; grid-template-columns: minmax(0, 275px) max-content; align-items: end; gap: 8px; }
-.lookup-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.users-workspace .lookup-header h2 { margin: 0; }
-.lookup-header .text-button { min-height: 36px; padding: 4px 0; }
-.lookup-card .lookup-row { grid-template-columns: minmax(0, 220px) max-content; }
+.lookup-dialog h2 { margin: 0 32px 16px 0; font-size: 1.25rem; }
+.lookup-dialog .primary-button { padding-inline: 11px; }
 .record-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));

@@ -19,7 +19,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-proerd.png?v=2">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=2">
+  <link rel="stylesheet" href="./styles.css?v=3">
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -145,6 +145,15 @@
       <main class="admin-content">
         <section id="overview-view">
           <h1 tabindex="-1">Visão geral</h1>
+          <section class="overview-users" aria-labelledby="overview-users-title">
+            <h2 id="overview-users-title">Usuários / Acessos</h2>
+            <dl class="overview-metrics">
+              <div class="overview-metric"><dt>Total de registros</dt><dd id="overview-total">0</dd></div>
+              <div class="overview-metric"><dt>Usuários cadastrados</dt><dd id="overview-registered">0</dd></div>
+              <div class="overview-metric"><dt>Solicitações pendentes</dt><dd id="overview-pending">0</dd></div>
+              <div class="overview-metric"><dt>Usuários inativados</dt><dd id="overview-inactive">0</dd></div>
+            </dl>
+          </section>
         </section>
 
         <section id="unavailable-view" hidden>
@@ -155,25 +164,27 @@
         <section class="users-workspace" id="users-view" hidden>
           <div class="users-heading">
             <h1 tabindex="-1">Usuários / Acessos</h1>
-            <button class="primary-button" id="new-user" type="button">Incluir usuário</button>
+            <button class="primary-button" id="new-user" type="button" aria-haspopup="dialog" aria-controls="lookup-dialog">Incluir usuário</button>
           </div>
 
-          <section class="admin-card lookup-card" id="lookup-card" aria-labelledby="lookup-title" hidden>
-            <div class="lookup-header">
+          <dialog class="login-dialog lookup-dialog" id="lookup-dialog" aria-labelledby="lookup-title">
+            <div class="login-panel">
+              <button class="icon-button close-button" id="close-lookup" type="button" aria-label="Fechar consulta">
+                <span aria-hidden="true">×</span>
+              </button>
               <h2 id="lookup-title">Consultar RE</h2>
-              <button class="text-button" type="button" data-cancel-editor>Cancelar</button>
-            </div>
-            <form id="lookup-form" method="dialog">
-              <div class="lookup-row">
-                <div class="field">
-                  <label for="registration-re">Registro de efetivo (RE)</label>
-                  <input id="registration-re" inputmode="numeric" placeholder="000000-0" maxlength="8" required>
+              <form id="lookup-form" method="dialog">
+                <div class="lookup-row">
+                  <div class="field">
+                    <label for="registration-re">Registro de efetivo (RE)</label>
+                    <input id="registration-re" inputmode="numeric" placeholder="000000-0" maxlength="8" required autofocus>
+                  </div>
+                  <button class="primary-button" type="submit">Consultar</button>
                 </div>
-                <button class="secondary-button" type="submit">Consultar</button>
-              </div>
-              <p id="lookup-status" class="form-message" role="status"></p>
-            </form>
-          </section>
+                <p id="lookup-status" class="form-message" role="status"></p>
+              </form>
+            </div>
+          </dialog>
 
           <form class="admin-card" id="enrollment-form" method="dialog" hidden>
             <h2 id="editor-title" tabindex="-1">Dados do usuário</h2>
