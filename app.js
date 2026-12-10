@@ -766,22 +766,56 @@ function userCategory(user) {
 
 function renderOverview() {
   const counts = { registered: 0, pending: 0, inactive: 0 };
+  const pendingRows = byId("overview-pending-list");
+  pendingRows.replaceChildren();
   for (const user of Object.values(users)) {
-    if (user.re) counts[userCategory(user)] += 1;
+    if (!user.re) continue;
+    const category = userCategory(user);
+    counts[category] += 1;
+    if (category === "pending") {
+      const row = pendingRows.insertRow();
+      row.insertCell().textContent = user.name;
+      row.insertCell().textContent = user.re;
+      row.insertCell().append(statusBadge("Pendente", "pending"));
+    }
   }
+  byId("overview-pending-empty").hidden = counts.pending > 0;
   const total = counts.registered + counts.pending + counts.inactive;
   for (const [category, count] of Object.entries({ total, ...counts })) {
     const metric = byId("overview-" + category);
     metric.textContent = count;
     metric.style.setProperty("--metric-share", (total ? count / total * 100 : 0) + "%");
+    statusMessage("distribution-" + category, count);
   }
+  const ring = byId("distribution-ring");
+  ring.dataset.empty = String(total === 0);
+  ring.style.setProperty("--registered-end", (total ? counts.registered / total * 100 : 0) + "%");
+  ring.style.setProperty("--pending-end", (total ? (counts.registered + counts.pending) / total * 100 : 0) + "%");
 }
 
-function rowButton(label, action) {
+function statusBadge(text, status) {
+  const badge = document.createElement("span");
+  badge.className = "status-badge";
+  badge.dataset.status = status;
+  badge.textContent = text;
+  return badge;
+}
+
+function rowButton(label, action, icon) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "text-button";
-  button.textContent = label;
+  if (icon) {
+    button.className = "icon-button row-icon-button";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    const glyph = document.createElement("span");
+    glyph.className = "ui-icon icon-" + icon;
+    glyph.setAttribute("aria-hidden", "true");
+    button.append(glyph);
+  } else {
+    button.className = "text-button";
+    button.textContent = label;
+  }
   button.addEventListener("click", action);
   return button;
 }
@@ -872,20 +906,22 @@ function renderUsers() {
   const visible = records.slice(offset, offset + pageSize);
   for (const { user, role, status } of visible) {
     const row = tbody.insertRow();
-    for (const value of [user.name, user.re, role, status]) {
+    for (const value of [user.name, user.re, role]) {
       row.insertCell().textContent = value;
     }
+    const badgeStatus = user.pending || (!user.inactive && user.firstAccess) ? "pending" : user.inactive ? "inactive" : "active";
+    row.insertCell().append(statusBadge(user.pending ? "Pendente" : status, badgeStatus));
     const actions = document.createElement("div");
     actions.className = "row-actions";
     if (!user.pending) actions.append(activationSwitch(user));
-    const remove = rowButton("Excluir", () => deleteUser(user));
+    const remove = rowButton("Excluir", () => deleteUser(user), "trash");
     if (user.cpf === account?.cpf) {
       remove.disabled = true;
       remove.title = "Você não pode excluir a própria conta.";
     }
     actions.append(rowButton(user.pending ? "Analisar" : "Editar", () => {
       if (canManageUsers() && users[user.cpf]) openEditor(users[user.cpf], user.pending ? "approve" : "edit");
-    }), remove);
+    }, user.pending ? null : "edit"), remove);
     row.insertCell().append(actions);
   }
   const emptyMessage = {
@@ -899,8 +935,10 @@ function renderUsers() {
   byId("users-table").hidden = records.length === 0;
   usersPagination.hidden = records.length === 0;
   statusMessage("users-page-summary", records.length
-    ? (offset + 1) + "–" + (offset + visible.length) + " de " + records.length + " · Página " + usersPage + " de " + lastPage
+    ? (offset + 1) + "–" + (offset + visible.length) + " de " + records.length
     : "");
+  statusMessage("users-current-page", usersPage);
+  byId("users-current-page").setAttribute("aria-label", "Página " + usersPage + " de " + lastPage);
   const destinations = {
     first: 1,
     previous: Math.max(1, usersPage - 1),

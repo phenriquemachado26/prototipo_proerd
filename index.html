@@ -19,8 +19,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-proerd.png?v=2">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=4">
-  <script src="./app.js" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=5">
+  <script src="./app.js?v=2" defer></script>
 </head>
 <body>
   <main class="opening" id="opening" aria-label="Tela de abertura do PROERD">
@@ -134,10 +134,13 @@
     <div class="admin-layout">
       <aside class="admin-sidebar" id="admin-sidebar" hidden>
         <nav class="admin-nav" aria-label="Menu administrativo">
-          <button type="button" id="overview-nav" data-view="overview" aria-current="page">Visão geral</button>
+          <button type="button" id="overview-nav" data-view="overview" aria-current="page">
+            <span class="ui-icon icon-home" aria-hidden="true"></span>Visão geral
+          </button>
           <div class="desktop-only" id="users-menu">
-            <p>Gestão</p>
-            <button type="button" id="users-nav" data-view="users">Usuários / Acessos</button>
+            <button type="button" id="users-nav" data-view="users">
+              <span class="ui-icon icon-users" aria-hidden="true"></span>Usuários / Acessos
+            </button>
           </div>
         </nav>
       </aside>
@@ -145,15 +148,48 @@
       <main class="admin-content">
         <section id="overview-view">
           <h1 tabindex="-1">Visão geral</h1>
-          <section class="overview-users" aria-labelledby="overview-users-title">
-            <h2 id="overview-users-title">Usuários / Acessos</h2>
-            <dl class="overview-metrics">
-              <div class="overview-metric"><dt>Total de registros</dt><dd id="overview-total">0</dd></div>
-              <div class="overview-metric" data-metric="registered"><dt>Usuários cadastrados</dt><dd id="overview-registered">0</dd></div>
-              <div class="overview-metric" data-metric="pending"><dt>Solicitações pendentes</dt><dd id="overview-pending">0</dd></div>
-              <div class="overview-metric" data-metric="inactive"><dt>Usuários inativados</dt><dd id="overview-inactive">0</dd></div>
-            </dl>
-          </section>
+          <dl class="overview-metrics" aria-label="Indicadores de usuários e acessos">
+            <div class="overview-metric">
+              <dt><span class="metric-icon" aria-hidden="true"><span class="ui-icon icon-layers"></span></span>Total de registros</dt>
+              <dd id="overview-total">0</dd>
+            </div>
+            <div class="overview-metric" data-metric="registered">
+              <dt><span class="metric-icon" aria-hidden="true"><span class="ui-icon icon-person"></span></span>Usuários cadastrados</dt>
+              <dd id="overview-registered">0</dd>
+            </div>
+            <div class="overview-metric" data-metric="pending">
+              <dt><span class="metric-icon" aria-hidden="true"><span class="ui-icon icon-clipboard"></span></span>Solicitações pendentes</dt>
+              <dd id="overview-pending">0</dd>
+            </div>
+            <div class="overview-metric" data-metric="inactive">
+              <dt><span class="metric-icon" aria-hidden="true"><span class="ui-icon icon-ban"></span></span>Usuários inativados</dt>
+              <dd id="overview-inactive">0</dd>
+            </div>
+          </dl>
+
+          <div class="overview-panels">
+            <section class="dashboard-panel" aria-labelledby="pending-overview-title">
+              <h2 id="pending-overview-title"><span class="panel-icon" aria-hidden="true"><span class="ui-icon icon-clipboard"></span></span>Solicitações pendentes</h2>
+              <div class="dashboard-table-scroll">
+                <table class="dashboard-table">
+                  <thead><tr><th scope="col">Nome</th><th scope="col">RE</th><th scope="col">Status</th></tr></thead>
+                  <tbody id="overview-pending-list"></tbody>
+                </table>
+              </div>
+              <p class="dashboard-empty" id="overview-pending-empty" hidden>Nenhuma solicitação pendente.</p>
+            </section>
+            <section class="dashboard-panel" aria-labelledby="distribution-title">
+              <h2 id="distribution-title"><span class="panel-icon" aria-hidden="true"><span class="ui-icon icon-pie"></span></span>Distribuição dos acessos</h2>
+              <div class="distribution-layout">
+                <div class="distribution-ring" id="distribution-ring" aria-hidden="true"><strong id="distribution-total">0</strong></div>
+                <dl class="distribution-legend">
+                  <div data-metric="registered"><dt>Cadastrados</dt><dd id="distribution-registered">0</dd></div>
+                  <div data-metric="pending"><dt>Pendentes</dt><dd id="distribution-pending">0</dd></div>
+                  <div data-metric="inactive"><dt>Inativados</dt><dd id="distribution-inactive">0</dd></div>
+                </dl>
+              </div>
+            </section>
+          </div>
         </section>
 
         <section id="unavailable-view" hidden>
@@ -164,7 +200,9 @@
         <section class="users-workspace" id="users-view" hidden>
           <div class="users-heading">
             <h1 tabindex="-1">Usuários / Acessos</h1>
-            <button class="primary-button" id="new-user" type="button" aria-haspopup="dialog" aria-controls="lookup-dialog">Incluir usuário</button>
+            <button class="primary-button" id="new-user" type="button" aria-haspopup="dialog" aria-controls="lookup-dialog">
+              <span class="button-plus" aria-hidden="true">+</span>Incluir usuário
+            </button>
           </div>
 
           <dialog class="login-dialog lookup-dialog" id="lookup-dialog" aria-labelledby="lookup-title">
@@ -264,11 +302,12 @@
             </div>
             <div id="users-panel" role="tabpanel" aria-labelledby="all-tab">
               <div class="users-toolbar">
-                <div class="field">
-                  <label for="users-search">Buscar usuários</label>
+                <div class="field users-search-field">
+                  <label class="visually-hidden" for="users-search">Buscar usuários</label>
+                  <span class="ui-icon icon-search" aria-hidden="true"></span>
                   <input id="users-search" type="search" placeholder="Nome, RE, perfil ou status" autocomplete="off">
                 </div>
-                <div class="field">
+                <div class="field users-size-field">
                   <label for="users-page-size">Por página</label>
                   <select id="users-page-size">
                     <option value="10" selected>10</option>
@@ -291,6 +330,7 @@
                 <div class="page-buttons">
                   <button class="secondary-button" type="button" data-page-action="first" aria-label="Primeira página" disabled>&lt;&lt;</button>
                   <button class="secondary-button" type="button" data-page-action="previous" aria-label="Página anterior" disabled>&lt;</button>
+                  <span class="current-page" id="users-current-page" aria-current="page">1</span>
                   <button class="secondary-button" type="button" data-page-action="next" aria-label="Próxima página" disabled>&gt;</button>
                   <button class="secondary-button" type="button" data-page-action="last" aria-label="Última página" disabled>&gt;&gt;</button>
                 </div>
