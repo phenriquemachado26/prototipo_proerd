@@ -120,8 +120,8 @@
     <div class="admin-layout">
       <aside class="admin-sidebar">
         <nav class="admin-nav" aria-label="Menu administrativo">
-          <button type="button" data-view="overview" aria-current="page">Visão geral</button>
-          <div class="desktop-only">
+          <button type="button" id="overview-nav" data-view="overview" aria-current="page">Visão geral</button>
+          <div class="desktop-only" id="users-menu">
             <p>Gestão</p>
             <button type="button" id="users-nav" data-view="users">Usuários / Acessos</button>
           </div>
@@ -131,6 +131,11 @@
       <main class="admin-content">
         <section id="overview-view">
           <h1 tabindex="-1">Visão geral</h1>
+        </section>
+
+        <section id="unavailable-view" hidden>
+          <h1 tabindex="-1">Acessos disponíveis</h1>
+          <p class="section-description">Nenhuma área está disponível para esta conta neste dispositivo.</p>
         </section>
 
         <section class="users-workspace" id="users-view" hidden>
@@ -170,9 +175,17 @@
             <fieldset class="permissions">
               <legend>Permissões</legend>
               <p id="permission-summary">Selecione um perfil para ver as permissões concedidas.</p>
-              <div id="coordinator-permissions" hidden>
-                <label><input type="checkbox" checked disabled> Visão geral</label>
-                <label><input type="checkbox" checked disabled> Usuários / Acessos (desktop)</label>
+              <div class="permission-switches" id="coordinator-permissions" hidden>
+                <label class="switch">
+                  <input type="checkbox" role="switch" data-permission="overview" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span>Visão geral</span>
+                </label>
+                <label class="switch">
+                  <input type="checkbox" role="switch" data-permission="users" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span>Usuários / Acessos (desktop)</span>
+                </label>
               </div>
             </fieldset>
             <div class="enrollment-actions">

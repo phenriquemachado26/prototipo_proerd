@@ -180,15 +180,23 @@ cpf.addEventListener("input", () => {
 
 cpf.addEventListener("invalid", () => cpf.setCustomValidity("Informe um CPF com 11 dígitos."));
 
+function hasPermission(feature) {
+  return Boolean(account && !account.firstAccess && account.role === coordinator
+    && (account.permissions?.[feature] ?? true));
+}
+
 function canManageUsers() {
-  return Boolean(account && !account.firstAccess && account.role === coordinator && desktop.matches);
+  return hasPermission("users") && desktop.matches;
 }
 
 function setView(next, focus = true) {
-  view = next === "users" && canManageUsers() ? "users" : "overview";
-  byId("overview-view").hidden = view !== "overview";
-  byId("users-view").hidden = view !== "users";
-  byId("users-nav").hidden = !canManageUsers();
+  const available = { overview: hasPermission("overview"), users: canManageUsers() };
+  view = available[next] ? next : Object.keys(available).find((name) => available[name]) ?? "unavailable";
+  for (const name of ["overview", "users", "unavailable"]) {
+    byId(name + "-view").hidden = view !== name;
+  }
+  byId("overview-nav").hidden = !available.overview;
+  byId("users-menu").hidden = !available.users;
   for (const item of document.querySelectorAll(".admin-nav [data-view]")) {
     if (item.dataset.view === view) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -322,8 +330,8 @@ function updatePermissions() {
   const isCoordinator = newRole.value === coordinator;
   byId("coordinator-permissions").hidden = !isCoordinator;
   statusMessage("permission-summary", isCoordinator
-    ? "O perfil Coordenador tem acesso a todas as funcionalidades do sistema."
-    : "Selecione um perfil para ver as permissões concedidas.");
+    ? "As permissões do Coordenador vêm ativadas por padrão."
+    : "Selecione um perfil para configurar as permissões.");
 }
 
 function clearEnrollment() {
@@ -425,11 +433,15 @@ enrollment.addEventListener("submit", async (event) => {
   }
 
   const submit = enrollment.querySelector('button[type="submit"]');
+  const permissions = Object.fromEntries(Array.from(enrollment.querySelectorAll("[data-permission]"),
+    (input) => [input.dataset.permission, input.checked]));
   submit.disabled = true;
   try {
     const suffix = Array.from(crypto.getRandomValues(new Uint8Array(9)), (byte) => byte.toString(16).padStart(2, "0")).join("");
     const temporary = "Prd!" + suffix;
-    const user = await withPassword({ ...record, additionalEmail: extraEmail, role: coordinator, firstAccess: true }, temporary);
+    const user = await withPassword({
+      ...record, additionalEmail: extraEmail, role: coordinator, firstAccess: true, permissions,
+    }, temporary);
     if (account !== enrollingAccount || !canManageUsers() || lookupRecord !== record || view !== "users") return;
     if (users[user.cpf]) {
       statusMessage("enrollment-status", "Este usuário já foi cadastrado.");
