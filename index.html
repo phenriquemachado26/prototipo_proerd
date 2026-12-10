@@ -119,6 +119,10 @@
   <div class="admin" id="admin" hidden>
     <header class="admin-header">
       <div class="admin-brand">
+        <button class="icon-button menu-toggle" type="button" id="admin-menu-toggle"
+          aria-label="Abrir menu" aria-expanded="false" aria-controls="admin-sidebar">
+          <span class="menu-icon" aria-hidden="true"></span>
+        </button>
         <img src="./assets/leao-proerd.png" alt="" width="38" height="44">
         <strong>PROERD</strong>
       </div>
@@ -128,7 +132,7 @@
       </div>
     </header>
     <div class="admin-layout">
-      <aside class="admin-sidebar">
+      <aside class="admin-sidebar" id="admin-sidebar" hidden>
         <nav class="admin-nav" aria-label="Menu administrativo">
           <button type="button" id="overview-nav" data-view="overview" aria-current="page">Visão geral</button>
           <div class="desktop-only" id="users-menu">
@@ -212,20 +216,29 @@
             </div>
           </form>
 
-          <section class="admin-card access-result" id="access-result" aria-labelledby="access-title" hidden>
-            <h2 id="access-title" tabindex="-1">Acesso criado</h2>
-            <p>A senha temporária deve ser trocada no primeiro acesso.</p>
-            <div class="lookup-row">
-              <div class="field">
-                <label for="temporary-password">Senha temporária</label>
-                <input id="temporary-password" type="text" readonly>
+          <dialog class="login-dialog credential-dialog" id="access-result" aria-labelledby="access-title">
+            <div class="login-panel access-result">
+              <button class="icon-button close-button" id="close-access-result" type="button" aria-label="Fechar confirmação">
+                <span aria-hidden="true">×</span>
+              </button>
+              <h2 id="access-title" tabindex="-1">Acesso criado</h2>
+              <dl class="credential-user">
+                <div><dt>Nome</dt><dd id="access-user-name"></dd></div>
+                <div><dt>CPF</dt><dd id="access-user-cpf"></dd></div>
+              </dl>
+              <div class="lookup-row">
+                <div class="field">
+                  <label for="temporary-password">Senha provisória</label>
+                  <input id="temporary-password" type="text" readonly>
+                </div>
+                <button class="secondary-button" id="copy-password" type="button">Copiar senha</button>
               </div>
-              <button class="secondary-button" id="copy-password" type="button">Copiar senha</button>
+              <p class="form-message" id="copy-status" role="status"></p>
+              <p>A senha deve ser trocada no primeiro acesso.</p>
+              <p>Envio de e-mail simulado para:</p>
+              <ul id="email-recipients"></ul>
             </div>
-            <p id="copy-status" role="status"></p>
-            <p>Envio de e-mail simulado para:</p>
-            <ul id="email-recipients"></ul>
-          </section>
+          </dialog>
 
           <section class="admin-card user-list" aria-label="Lista de usuários">
             <div class="user-tabs" id="user-tabs" role="tablist" aria-label="Status do cadastro">

@@ -7,6 +7,9 @@ const password = byId("password");
 const accessToggle = byId("access-toggle");
 const accessOptions = byId("access-options");
 const desktop = matchMedia("(min-width: 960px) and (hover: hover) and (pointer: fine)");
+const compactMenu = matchMedia("(max-width: 720px), (hover: none) and (pointer: coarse)");
+const menuToggle = byId("admin-menu-toggle");
+const adminSidebar = byId("admin-sidebar");
 const usersStorage = "proerd:prototype:users";
 const coordinator = "coordinator";
 
@@ -443,8 +446,25 @@ for (const logout of document.querySelectorAll("[data-logout]")) {
   logout.addEventListener("click", signOut);
 }
 
+function setAdminMenu(expanded) {
+  adminSidebar.hidden = !expanded;
+  menuToggle.setAttribute("aria-expanded", String(expanded));
+  menuToggle.setAttribute("aria-label", expanded ? "Recolher menu" : "Abrir menu");
+}
+
+setAdminMenu(!compactMenu.matches);
+menuToggle.addEventListener("click", () => setAdminMenu(adminSidebar.hidden));
+compactMenu.addEventListener("change", () => {
+  const restoreFocus = adminSidebar.contains(document.activeElement);
+  setAdminMenu(!compactMenu.matches);
+  if (compactMenu.matches && restoreFocus) menuToggle.focus();
+});
+
 for (const link of document.querySelectorAll("[data-view]")) {
-  link.addEventListener("click", () => setView(link.dataset.view));
+  link.addEventListener("click", () => {
+    if (compactMenu.matches) setAdminMenu(false);
+    setView(link.dataset.view);
+  });
 }
 
 desktop.addEventListener("change", () => {
@@ -481,11 +501,23 @@ function clearEnrollment() {
 }
 
 function clearResult() {
-  result.hidden = true;
+  if (result.open) result.close();
   temporaryPassword.value = "";
+  statusMessage("access-user-name", "");
+  statusMessage("access-user-cpf", "");
   byId("email-recipients").replaceChildren();
   statusMessage("copy-status", "");
 }
+
+byId("close-access-result").addEventListener("click", () => result.close());
+result.addEventListener("click", (event) => {
+  if (event.target === result) result.close();
+});
+result.addEventListener("close", () => {
+  if (result.open) return;
+  clearResult();
+  if (view === "users" && canManageUsers()) byId("new-user").focus();
+});
 
 function closeEditor() {
   editorMode = "";
@@ -774,13 +806,15 @@ enrollment.addEventListener("submit", async (event) => {
     usersSearch.value = "";
     selectUsersTab("registered");
     statusMessage("users-status", mode === "approve" ? "Solicitação aprovada." : "Usuário cadastrado.");
+    statusMessage("access-user-name", user.name);
+    statusMessage("access-user-cpf", user.cpf);
     temporaryPassword.value = temporary;
     for (const email of [user.corporateEmail, user.personalEmail, user.additionalEmail].filter(Boolean)) {
       const item = document.createElement("li");
       item.textContent = email;
       byId("email-recipients").append(item);
     }
-    result.hidden = false;
+    result.showModal();
     byId("access-title").focus();
   } catch {
     statusMessage("enrollment-status", "Não foi possível salvar o cadastro neste navegador.");
@@ -790,12 +824,16 @@ enrollment.addEventListener("submit", async (event) => {
 });
 
 byId("copy-password").addEventListener("click", async () => {
-  if (!canManageUsers() || !temporaryPassword.value) return;
+  const value = temporaryPassword.value;
+  if (!result.open || !canManageUsers() || !value) return;
+  let copied = false;
   try {
-    await navigator.clipboard.writeText(temporaryPassword.value);
-    statusMessage("copy-status", "Senha copiada.");
+    await navigator.clipboard.writeText(value);
+    copied = true;
   } catch {
-    temporaryPassword.select();
-    statusMessage("copy-status", "Senha selecionada. Use Ctrl+C para copiar.");
+    // Quando a área de transferência está indisponível, permitimos a cópia manual.
   }
+  if (!result.open || temporaryPassword.value !== value) return;
+  if (!copied) temporaryPassword.select();
+  statusMessage("copy-status", copied ? "Senha copiada." : "Senha selecionada. Use Ctrl+C para copiar.");
 });

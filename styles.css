@@ -286,17 +286,24 @@ button:disabled { cursor: wait; opacity: .68; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px clamp(16px, 3vw, 38px);
+  gap: 8px;
+  padding: 12px clamp(10px, 2vw, 24px);
   border-bottom: 1px solid #392522;
   background: #151211;
 }
-.admin-brand, .admin-account { display: flex; align-items: center; gap: 12px; }
+.admin-brand, .admin-account { display: flex; align-items: center; gap: 10px; }
+.admin-brand { flex: none; }
 .admin-brand strong { letter-spacing: .12em; }
+.admin-account, .admin-account div { min-width: 0; }
 .admin-account div { display: grid; gap: 3px; text-align: right; font-size: .875rem; }
+.admin-account div strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-account span { color: var(--accent); font-size: .75rem; }
-.admin-layout { display: grid; grid-template-columns: 235px minmax(0, 1fr); min-height: calc(100svh - 69px); }
-.admin-sidebar { padding: 28px 16px; border-right: 1px solid #302523; background: #151211; }
+.menu-toggle { border: 1px solid #513632; color: #f3dbd6; }
+.menu-toggle:hover, .menu-toggle[aria-expanded="true"] { background: #2b1916; }
+.menu-icon { width: 18px; height: 2px; border-radius: 2px; background: currentColor; box-shadow: 0 -5px currentColor, 0 5px currentColor; }
+.admin-layout { display: grid; grid-template-columns: 215px minmax(0, 1fr); min-height: calc(100svh - 69px); }
+.admin-layout:has(> .admin-sidebar[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.admin-sidebar { padding: 18px 12px; border-right: 1px solid #302523; background: #151211; }
 .admin-nav { display: grid; gap: 24px; }
 .admin-nav p { margin: 0 0 8px 12px; color: var(--muted); font-size: .78rem; }
 .admin-nav button {
@@ -315,7 +322,7 @@ button:disabled { cursor: wait; opacity: .68; }
   background: #2b1916;
   color: #ffe3dc;
 }
-.admin-content { width: 100%; max-width: 1290px; padding: clamp(20px, 4vw, 60px); }
+.admin-content { min-width: 0; width: 100%; padding: clamp(12px, 2vw, 24px); }
 .admin-content h1, .first-access h1 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.4rem); letter-spacing: -.035em; }
 
 .admin-card {
@@ -342,7 +349,6 @@ button:disabled { cursor: wait; opacity: .68; }
 .users-workspace {
   --control-height: 40px;
   --control-font-size: .875rem;
-  max-width: 1000px;
 }
 .users-workspace h1 { font-size: clamp(1.65rem, 2.8vw, 2.15rem); }
 .users-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
@@ -450,9 +456,13 @@ button:disabled { cursor: wait; opacity: .68; }
 }
 .editor-buttons { display: flex; flex: none; align-items: center; gap: 8px; }
 .enrollment-submit { width: auto; padding-inline: 14px; flex: none; }
-.users-workspace .access-result { border-color: #795149; }
+.credential-dialog { width: min(100% - 24px, 470px); }
+.access-result h2 { margin: 0 35px 16px 0; font-size: 1.35rem; }
+.credential-user { display: grid; gap: 12px; margin: 0 0 16px; }
+.credential-user dt { margin-bottom: 3px; color: var(--muted); font-size: .8125rem; }
+.credential-user dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
 .access-result #temporary-password { font-family: ui-monospace, monospace; }
-.access-result p, .access-result ul { margin: 8px 0; font-size: .875rem; }
+.access-result p, .access-result ul { margin: 8px 0; color: var(--muted); font-size: .875rem; }
 .access-result ul { padding-left: 18px; overflow-wrap: anywhere; }
 .access-result #copy-status:empty { display: none; }
 .user-tabs { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-bottom: 14px; border-bottom: 1px solid #4d3330; }
@@ -500,9 +510,14 @@ button:disabled { cursor: wait; opacity: .68; }
   .desktop-only { display: block; }
 }
 
-@media (max-width: 720px) {
-  .admin-layout { grid-template-columns: minmax(0, 1fr); }
-  .admin-sidebar { padding: 6px 16px; border-right: 0; border-bottom: 1px solid #302523; }
-  .admin-nav { display: flex; }
+@media (max-width: 720px), (hover: none) and (pointer: coarse) {
+  .admin-layout { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+  .admin-sidebar { padding: 6px 10px; border-right: 0; border-bottom: 1px solid #302523; }
+  .admin-nav { gap: 8px; }
+  .admin-header { padding-block: 8px; }
+  .admin-brand, .admin-account { gap: 8px; }
+  .admin-brand img { width: 28px; height: auto; }
+  .admin-brand strong { font-size: .875rem; letter-spacing: .07em; }
+  .admin-content { padding: 12px; }
   .admin-account div { font-size: .75rem; }
 }
