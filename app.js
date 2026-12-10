@@ -189,7 +189,6 @@ function setView(next, focus = true) {
   byId("overview-view").hidden = view !== "overview";
   byId("users-view").hidden = view !== "users";
   byId("users-nav").hidden = !canManageUsers();
-  byId("users-shortcut").hidden = !canManageUsers();
   for (const item of document.querySelectorAll(".admin-nav [data-view]")) {
     if (item.dataset.view === view) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
