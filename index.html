@@ -23,7 +23,7 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <main class="opening" aria-label="Tela de abertura do PROERD">
+  <main class="opening" id="opening" aria-label="Tela de abertura do PROERD">
     <button class="opening-entry" id="open-login" type="button" aria-haspopup="dialog" aria-controls="login-dialog">
       <img src="./assets/leao-proerd.png" alt="" width="560" height="644">
       <span>Entrar</span>
@@ -41,6 +41,24 @@
         <h1 id="login-title">Acesse sua conta</h1>
       </header>
 
+      <section class="demo-options" aria-labelledby="demo-title">
+        <h2 id="demo-title">Perfis de demonstração</h2>
+        <div class="demo-row">
+          <button type="button" class="demo-choice" data-demo="coordinator" aria-pressed="false">
+            <strong>Coordenador</strong>
+            <span>Acesso completo</span>
+          </button>
+          <button type="button" class="demo-choice" data-demo="firstAccess" aria-pressed="false">
+            <strong>Primeiro acesso</strong>
+            <span>Coordenador</span>
+          </button>
+        </div>
+        <div id="demo-details" class="demo-details" hidden>
+          <p id="demo-credentials"></p>
+          <button type="button" class="text-button" id="quick-login">Entrar com este exemplo</button>
+        </div>
+      </section>
+
       <form id="login-form" method="dialog">
         <div class="field">
           <label for="cpf">CPF</label>
@@ -52,7 +70,7 @@
           <label for="password">Senha</label>
           <div class="password-field">
             <input id="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>
-            <button class="icon-button password-toggle" id="toggle-password" type="button"
+            <button class="icon-button password-toggle" type="button"
               aria-label="Exibir senha" aria-pressed="false" aria-controls="password">
               <span class="eye-icon" aria-hidden="true"></span>
             </button>
@@ -69,5 +87,139 @@
       </footer>
     </div>
   </dialog>
+
+  <main class="first-access" id="first-access" hidden>
+    <section class="admin-card first-access-card" aria-labelledby="first-access-title">
+      <img src="./assets/leao-proerd.png" alt="" width="70" height="80">
+      <h1 id="first-access-title" tabindex="-1">Defina sua nova senha</h1>
+      <p>Troque a senha temporária para acessar a área administrativa.</p>
+      <form id="change-password-form" method="dialog">
+        <div class="field">
+          <label for="new-password">Nova senha</label>
+          <div class="password-field">
+            <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+            <button class="icon-button password-toggle" type="button" aria-controls="new-password" aria-label="Exibir senha" aria-pressed="false">
+              <span class="eye-icon" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="confirm-password">Confirme a nova senha</label>
+          <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <p class="form-message" id="change-status" role="status"></p>
+        <button type="submit" class="primary-button">Salvar nova senha</button>
+        <button type="button" class="text-button" data-logout>Sair</button>
+      </form>
+    </section>
+  </main>
+
+  <div class="admin" id="admin" hidden>
+    <header class="admin-header">
+      <div class="admin-brand">
+        <img src="./assets/leao-proerd.png" alt="" width="38" height="44">
+        <strong>PROERD</strong>
+      </div>
+      <div class="admin-account">
+        <div><strong id="account-name"></strong><span id="account-role"></span></div>
+        <button class="secondary-button" type="button" data-logout>Sair</button>
+      </div>
+    </header>
+    <div class="admin-layout">
+      <aside class="admin-sidebar">
+        <nav class="admin-nav" aria-label="Menu administrativo">
+          <button type="button" data-view="overview" aria-current="page">Visão geral</button>
+          <div class="desktop-only">
+            <p>Gestão</p>
+            <button type="button" id="users-nav" data-view="users">Usuários / Acessos</button>
+          </div>
+        </nav>
+      </aside>
+
+      <main class="admin-content">
+        <section id="overview-view">
+          <h1 tabindex="-1">Área administrativa</h1>
+          <p class="section-description">Bem-vindo ao painel do PROERD.</p>
+          <button class="admin-card overview-card desktop-only" id="users-shortcut" type="button" data-view="users">
+            <strong>Usuários / Acessos</strong>
+            <span>Cadastre coordenadores e consulte os acessos concedidos.</span>
+            <span class="overview-action">Abrir gestão <span aria-hidden="true">→</span></span>
+          </button>
+          <p class="mobile-only admin-card">A gestão de usuários está disponível na versão desktop.</p>
+        </section>
+
+        <section id="users-view" hidden>
+          <h1 tabindex="-1">Usuários / Acessos</h1>
+          <p class="section-description">Consulte o cadastro pelo RE, selecione o perfil e gere o acesso.</p>
+
+          <section class="admin-card" aria-labelledby="lookup-title">
+            <h2 id="lookup-title">Consultar RE</h2>
+            <form id="lookup-form" method="dialog">
+              <div class="lookup-row">
+                <div class="field">
+                  <label for="registration-re">Registro de efetivo (RE)</label>
+                  <input id="registration-re" inputmode="numeric" placeholder="127070-2" maxlength="8" required>
+                </div>
+                <button class="secondary-button" type="submit">Consultar</button>
+              </div>
+              <p id="lookup-status" class="form-message" role="status">RE de exemplo: 127070-2</p>
+            </form>
+          </section>
+
+          <form class="admin-card" id="enrollment-form" method="dialog" hidden>
+            <h2>Dados do usuário</h2>
+            <dl class="record-grid" id="military-record"></dl>
+            <div class="enrollment-fields">
+              <div class="field">
+                <label for="additional-email">2º e-mail particular (opcional)</label>
+                <input id="additional-email" type="email" autocomplete="off" placeholder="nome@exemplo.com">
+              </div>
+              <div class="field">
+                <label for="new-role">Perfil de acesso</label>
+                <select id="new-role" required>
+                  <option value="">Selecione o perfil</option>
+                  <option value="coordinator">Coordenador</option>
+                </select>
+              </div>
+            </div>
+            <fieldset class="permissions">
+              <legend>Permissões</legend>
+              <p id="permission-summary">Selecione um perfil para ver as permissões concedidas.</p>
+              <div id="coordinator-permissions" hidden>
+                <label><input type="checkbox" checked disabled> Visão geral</label>
+                <label><input type="checkbox" checked disabled> Usuários / Acessos (desktop)</label>
+              </div>
+            </fieldset>
+            <button class="primary-button enrollment-submit" type="submit">Confirmar cadastro</button>
+            <p id="enrollment-status" class="form-message" role="status"></p>
+          </form>
+
+          <section class="admin-card access-result" id="access-result" aria-labelledby="access-title" hidden>
+            <h2 id="access-title" tabindex="-1">Acesso criado</h2>
+            <p>A senha temporária deve ser trocada no primeiro acesso.</p>
+            <div class="lookup-row">
+              <div class="field">
+                <label for="temporary-password">Senha temporária</label>
+                <input id="temporary-password" type="text" readonly>
+              </div>
+              <button class="secondary-button" id="copy-password" type="button">Copiar senha</button>
+            </div>
+            <p id="copy-status" role="status"></p>
+            <p>Envio de e-mail simulado para:</p>
+            <ul id="email-recipients"></ul>
+          </section>
+
+          <section class="admin-card user-list" aria-labelledby="users-title">
+            <h2 id="users-title">Usuários cadastrados</h2>
+            <p id="empty-users">Nenhum usuário cadastrado.</p>
+            <table id="users-table" hidden>
+              <thead><tr><th scope="col">Nome</th><th scope="col">RE</th><th scope="col">Perfil</th><th scope="col">Situação</th></tr></thead>
+              <tbody id="users-list"></tbody>
+            </table>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
 </body>
 </html>
