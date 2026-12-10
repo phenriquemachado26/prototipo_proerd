@@ -35,6 +35,16 @@ const demoRecord = {
   personalEmail: "alex.souza@pessoal.example",
 };
 
+const secondDemoRecord = {
+  ...demoRecord,
+  re: "135201-7",
+  rank: "Cb PM",
+  name: "Marina Costa (demonstração)",
+  cpf: "000.000.000-04",
+  corporateEmail: "marina.costa@corporativo.example",
+  personalEmail: "marina.costa@pessoal.example",
+};
+
 const directoryRecord = location.protocol === "file:"
   ? new Promise((resolve) => {
     const fixture = document.createElement("script");
@@ -53,10 +63,13 @@ const recordLabels = {
 
 const statusMessage = (id, text) => { byId(id).textContent = text; };
 const digitsOnly = (value) => value.replace(/[^0-9]/g, "");
+const normalizeSearch = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 let account = null;
 let view = "overview";
 let lookupRecord = null;
 let users = Object.create(null);
+let userTab = "registered";
+let editorMode = "";
 
 try {
   users = Object.assign(users, JSON.parse(localStorage.getItem(usersStorage) || "{}"));
@@ -64,10 +77,23 @@ try {
   statusMessage("form-message", "Os cadastros deste navegador não puderam ser carregados.");
 }
 
-function persistUser(user) {
-  const updated = { ...users, [user.cpf]: user };
+function saveUsers(updated) {
   localStorage.setItem(usersStorage, JSON.stringify(updated));
   users = updated;
+}
+
+function persistUser(user) {
+  saveUsers({ ...users, [user.cpf]: user });
+}
+
+function formatRe(value) {
+  const digits = digitsOnly(value).slice(0, 7);
+  return digits.length === 7 ? digits.slice(0, 6) + "-" + digits.slice(6) : digits;
+}
+
+async function findDirectoryRecord(re) {
+  const primary = await directoryRecord;
+  return [primary, secondDemoRecord].find((record) => record.re === re);
 }
 
 async function hashPassword(value, salt) {
@@ -121,6 +147,7 @@ dialog.addEventListener("cancel", (event) => {
 
 dialog.addEventListener("close", () => {
   loginForm.reset();
+  showAccessRequest(false);
   cpf.setCustomValidity("");
   setPasswordVisibility(password, false);
   setAccessOptions(false);
@@ -131,6 +158,7 @@ dialog.addEventListener("close", () => {
 for (const option of accessOptions.querySelectorAll("[data-demo]")) {
   option.addEventListener("click", () => {
     const demo = demos[option.dataset.demo];
+    if (loginForm.hidden) showAccessRequest(false);
     cpf.value = demo.cpf;
     cpf.setCustomValidity("");
     password.value = users[demo.cpf] ? "" : demo.password;
@@ -159,7 +187,23 @@ byId("reset-prototype").addEventListener("click", () => {
 });
 
 window.addEventListener("storage", (event) => {
-  if (event.key === usersStorage && event.newValue === null) restoreInitialState();
+  if (event.key !== usersStorage) return;
+  if (event.newValue === null) {
+    restoreInitialState();
+    return;
+  }
+  const previousAccount = account && users[account.cpf];
+  users = JSON.parse(event.newValue);
+  if (previousAccount) {
+    const updated = users[previousAccount.cpf];
+    if (!updated || updated.inactive) {
+      signOut();
+      return;
+    }
+    account = updated;
+    if (!account.firstAccess) setView(view, false);
+  }
+  if (view === "users" && canManageUsers()) renderUsers();
 });
 
 cpf.addEventListener("input", () => {
@@ -181,7 +225,7 @@ cpf.addEventListener("input", () => {
 cpf.addEventListener("invalid", () => cpf.setCustomValidity("Informe um CPF com 11 dígitos."));
 
 function hasPermission(feature) {
-  return Boolean(account && !account.firstAccess && account.role === coordinator
+  return Boolean(account && !account.firstAccess && !account.inactive && account.role === coordinator
     && (account.permissions?.[feature] ?? true));
 }
 
@@ -228,11 +272,12 @@ loginForm.addEventListener("submit", async (event) => {
   if (submit.disabled) return;
   const enteredCpf = cpf.value;
   const enteredPassword = password.value;
-  const user = users[enteredCpf] ?? Object.values(demos).find((demo) => demo.cpf === enteredCpf);
+  const stored = users[enteredCpf];
+  const user = stored ?? Object.values(demos).find((demo) => demo.cpf === enteredCpf);
 
   submit.disabled = true;
   try {
-    const valid = user && (user.hash
+    const valid = user && !user.pending && (user.hash
       ? await hashPassword(enteredPassword, user.salt) === user.hash
       : enteredPassword === user.password);
     if (!dialog.open || cpf.value !== enteredCpf || password.value !== enteredPassword) return;
@@ -240,7 +285,11 @@ loginForm.addEventListener("submit", async (event) => {
       statusMessage("form-message", "CPF ou senha inválidos.");
       return;
     }
-    account = user;
+    if (stored && (!users[enteredCpf] || users[enteredCpf].inactive)) {
+      statusMessage("form-message", "Este acesso está indisponível. Consulte o responsável pelo cadastro.");
+      return;
+    }
+    account = users[enteredCpf] ?? user;
     dialog.close();
     showAccount();
   } catch {
@@ -254,8 +303,57 @@ byId("forgot-password").addEventListener("click", () => {
   statusMessage("form-message", "A recuperação de senha ainda não está disponível no protótipo.");
 });
 
-byId("request-access").addEventListener("click", () => {
-  statusMessage("form-message", "No protótipo, um Coordenador cria o acesso em Usuários / Acessos.");
+const requestForm = byId("access-request-form");
+const requestRe = byId("request-re");
+
+function showAccessRequest(show) {
+  loginForm.hidden = show;
+  requestForm.hidden = !show;
+  byId("request-access").hidden = show;
+  byId("back-to-login").hidden = !show;
+  statusMessage("login-title", show ? "Solicitar acesso" : "Acesse sua conta");
+  if (show) {
+    setAccessOptions(false);
+    requestRe.focus();
+  } else {
+    requestForm.reset();
+    statusMessage("request-status", "");
+  }
+}
+
+byId("request-access").addEventListener("click", () => showAccessRequest(true));
+byId("back-to-login").addEventListener("click", () => {
+  showAccessRequest(false);
+  cpf.focus();
+});
+requestRe.addEventListener("input", () => {
+  requestRe.value = formatRe(requestRe.value);
+  statusMessage("request-status", "");
+});
+
+requestForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const requestedRe = requestRe.value;
+  const record = await findDirectoryRecord(requestedRe);
+  if (!dialog.open || requestForm.hidden || requestRe.value !== requestedRe) return;
+  if (!record) {
+    statusMessage("request-status", "RE não localizado. Confira o número informado.");
+    return;
+  }
+  const existing = users[record.cpf];
+  if (existing) {
+    statusMessage("request-status", existing.pending
+      ? "Já existe uma solicitação em análise para este RE."
+      : "Este RE já possui cadastro. Consulte o responsável pelo acesso.");
+    return;
+  }
+  try {
+    persistUser({ ...record, pending: true });
+    requestForm.reset();
+    statusMessage("request-status", "Solicitação enviada para análise.");
+  } catch {
+    statusMessage("request-status", "Não foi possível registrar a solicitação neste navegador.");
+  }
 });
 
 const changeForm = byId("change-password-form");
@@ -301,7 +399,10 @@ function signOut() {
   changeForm.reset();
   setPasswordVisibility(newPassword, false);
   statusMessage("change-status", "");
-  resetLookup();
+  closeEditor();
+  byId("users-search").value = "";
+  statusMessage("users-status", "");
+  selectUsersTab("registered");
   showAccount();
 }
 
@@ -314,17 +415,20 @@ for (const link of document.querySelectorAll("[data-view]")) {
 }
 
 desktop.addEventListener("change", () => {
-  if (!desktop.matches) resetLookup();
+  if (!desktop.matches) closeEditor();
   if (account && !account.firstAccess) setView(view, view === "users");
 });
 
 const lookupForm = byId("lookup-form");
 const reInput = byId("registration-re");
 const enrollment = byId("enrollment-form");
+const saveUser = byId("save-user");
 const newRole = byId("new-role");
 const additionalEmail = byId("additional-email");
 const result = byId("access-result");
 const temporaryPassword = byId("temporary-password");
+const usersSearch = byId("users-search");
+const tabs = Array.from(document.querySelectorAll("[data-user-tab]"));
 
 function updatePermissions() {
   const isCoordinator = newRole.value === coordinator;
@@ -350,29 +454,18 @@ function clearResult() {
   statusMessage("copy-status", "");
 }
 
-function resetLookup() {
+function closeEditor() {
+  editorMode = "";
   lookupForm.reset();
+  byId("lookup-card").hidden = true;
   clearEnrollment();
   clearResult();
-  statusMessage("lookup-status", "RE de exemplo: 127070-2");
 }
 
-async function lookup() {
-  const militaryRecord = await directoryRecord;
-  if (!canManageUsers()) return;
-  if (lookupRecord?.re === reInput.value) return;
+function openEditor(militaryRecord, mode) {
+  if (mode !== "create") closeEditor();
+  editorMode = mode;
   clearEnrollment();
-  clearResult();
-
-  if (reInput.value !== militaryRecord.re) {
-    statusMessage("lookup-status", "RE não localizado. Use 127070-2 para testar a consulta.");
-    return;
-  }
-  if (users[militaryRecord.cpf]) {
-    statusMessage("lookup-status", "Este usuário já foi cadastrado.");
-    return;
-  }
-
   const record = byId("military-record");
   for (const [key, label] of Object.entries(recordLabels)) {
     const field = document.createElement("div");
@@ -385,18 +478,63 @@ async function lookup() {
     record.append(field);
   }
   lookupRecord = militaryRecord;
+  additionalEmail.value = militaryRecord.additionalEmail ?? "";
+  newRole.value = militaryRecord.role ?? "";
+  for (const input of enrollment.querySelectorAll("[data-permission]")) {
+    input.checked = militaryRecord.permissions?.[input.dataset.permission] ?? true;
+  }
+  updatePermissions();
+  statusMessage("editor-title", mode === "edit" ? "Editar usuário" : mode === "approve" ? "Analisar solicitação" : "Dados do usuário");
+  saveUser.textContent = mode === "edit" ? "Salvar alterações" : mode === "approve" ? "Aprovar acesso" : "Confirmar cadastro";
   enrollment.hidden = false;
+  if (mode !== "create") byId("editor-title").focus();
+}
+
+byId("new-user").addEventListener("click", () => {
+  if (!canManageUsers()) return;
+  closeEditor();
+  editorMode = "create";
+  byId("lookup-card").hidden = false;
+  statusMessage("lookup-status", "REs de exemplo: 127070-2 e 135201-7.");
+  reInput.focus();
+});
+
+for (const cancel of document.querySelectorAll("[data-cancel-editor]")) {
+  cancel.addEventListener("click", () => {
+    closeEditor();
+    byId("new-user").focus();
+  });
+}
+
+async function lookup() {
+  const enteredRe = reInput.value;
+  const militaryRecord = await findDirectoryRecord(enteredRe);
+  if (!canManageUsers() || editorMode !== "create" || enteredRe !== reInput.value) return;
+  if (lookupRecord?.re === enteredRe) return;
+  clearEnrollment();
+  clearResult();
+  if (!militaryRecord) {
+    statusMessage("lookup-status", "RE não localizado. Confira os números informados.");
+    return;
+  }
+  const existing = users[militaryRecord.cpf];
+  if (existing) {
+    statusMessage("lookup-status", existing.pending
+      ? "Este RE está na aba Pendências."
+      : "Este usuário já foi cadastrado.");
+    return;
+  }
+  openEditor(militaryRecord, "create");
   statusMessage("lookup-status", "Cadastro localizado.");
 }
 
 reInput.addEventListener("input", () => {
-  const digits = digitsOnly(reInput.value).slice(0, 7);
-  reInput.value = digits.length > 6 ? digits.slice(0, 6) + "-" + digits.slice(6) : digits;
-  if (digits.length === 7) lookup();
+  reInput.value = formatRe(reInput.value);
+  if (reInput.value.length === 8) lookup();
   else {
     clearEnrollment();
     clearResult();
-    statusMessage("lookup-status", "RE de exemplo: 127070-2");
+    statusMessage("lookup-status", "REs de exemplo: 127070-2 e 135201-7.");
   }
 });
 
@@ -407,15 +545,149 @@ lookupForm.addEventListener("submit", (event) => {
 
 newRole.addEventListener("change", updatePermissions);
 
+function selectUsersTab(tab) {
+  userTab = tab;
+  for (const button of tabs) {
+    const selected = button.dataset.userTab === tab;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  }
+  byId("users-panel").setAttribute("aria-labelledby", tab + "-tab");
+  renderUsers();
+}
+
+for (const tab of tabs) {
+  tab.addEventListener("click", () => {
+    statusMessage("users-status", "");
+    selectUsersTab(tab.dataset.userTab);
+  });
+}
+
+byId("user-tabs").addEventListener("keydown", (event) => {
+  const index = tabs.findIndex((tab) => tab.dataset.userTab === userTab);
+  let next;
+  switch (event.key) {
+    case "ArrowRight": next = (index + 1) % tabs.length; break;
+    case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+    case "Home": next = 0; break;
+    case "End": next = tabs.length - 1; break;
+    default: return;
+  }
+  event.preventDefault();
+  tabs[next].click();
+  tabs[next].focus();
+});
+
+usersSearch.addEventListener("input", () => {
+  statusMessage("users-status", "");
+  renderUsers();
+});
+
+function userStatus(user) {
+  if (user.pending) return "Solicitação pendente";
+  if (user.inactive) return "Inativo";
+  return user.firstAccess ? "Primeiro acesso pendente" : "Ativo";
+}
+
+function rowButton(label, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "text-button";
+  button.textContent = label;
+  button.addEventListener("click", action);
+  return button;
+}
+
+function activationSwitch(user) {
+  const label = document.createElement("label");
+  label.className = "switch row-switch";
+  label.title = user.inactive ? "Reativar acesso" : "Inativar acesso";
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = !user.inactive;
+  input.setAttribute("role", "switch");
+  input.setAttribute("aria-label", "Acesso ativo: " + user.name);
+  const track = document.createElement("span");
+  track.className = "switch-track";
+  track.setAttribute("aria-hidden", "true");
+  label.append(input, track);
+  input.addEventListener("change", () => {
+    if (!canManageUsers() || !users[user.cpf]) {
+      input.checked = !user.inactive;
+      return;
+    }
+    const active = input.checked;
+    try {
+      persistUser({ ...users[user.cpf], inactive: !active });
+      if (account.cpf === user.cpf && !active) {
+        signOut();
+        return;
+      }
+      if (lookupRecord?.cpf === user.cpf) closeEditor();
+      renderUsers();
+      statusMessage("users-status", active ? "Usuário reativado." : "Usuário inativado.");
+      byId(userTab + "-tab").focus();
+    } catch {
+      input.checked = !active;
+      statusMessage("users-status", "Não foi possível alterar o status do usuário.");
+    }
+  });
+  return label;
+}
+
+function deleteUser(user) {
+  if (!canManageUsers() || !users[user.cpf]) return;
+  const message = user.pending ? "Excluir a solicitação de " : "Excluir o cadastro de ";
+  if (!window.confirm(message + user.name + "?")) return;
+  try {
+    const updated = { ...users };
+    delete updated[user.cpf];
+    saveUsers(updated);
+    if (account.cpf === user.cpf) {
+      signOut();
+      return;
+    }
+    if (lookupRecord?.cpf === user.cpf) closeEditor();
+    renderUsers();
+    statusMessage("users-status", user.pending ? "Solicitação excluída." : "Usuário excluído.");
+    byId(userTab + "-tab").focus();
+  } catch {
+    statusMessage("users-status", "Não foi possível excluir o cadastro.");
+  }
+}
+
 function renderUsers() {
   const tbody = byId("users-list");
   tbody.replaceChildren();
-  for (const user of Object.values(users).filter((record) => record.re)) {
+  const query = normalizeSearch(usersSearch.value);
+  const digitsQuery = /^[0-9-]+$/.test(query) ? digitsOnly(query) : "";
+  const statusQuery = ["ativo", "inativo", "pendente"].includes(query);
+  const records = Object.values(users).filter((user) => user.re
+    && (user.pending ? "pending" : user.inactive ? "inactive" : "registered") === userTab);
+  for (const user of records) {
+    const role = user.pending ? "A definir" : "Coordenador";
+    const status = userStatus(user);
+    if (query) {
+      const matches = statusQuery
+        ? normalizeSearch(status).split(" ").includes(query)
+        : [user.name, user.re, role, status].some((value) => normalizeSearch(value).includes(query))
+          || (digitsQuery && digitsOnly(user.re).includes(digitsQuery));
+      if (!matches) continue;
+    }
     const row = tbody.insertRow();
-    for (const value of [user.name, user.re, "Coordenador", user.firstAccess ? "Primeiro acesso pendente" : "Ativo"]) {
+    for (const value of [user.name, user.re, role, status]) {
       row.insertCell().textContent = value;
     }
+    const actions = document.createElement("div");
+    actions.className = "row-actions";
+    if (!user.pending) actions.append(activationSwitch(user));
+    actions.append(rowButton(user.pending ? "Analisar" : "Editar", () => {
+      if (canManageUsers() && users[user.cpf]) openEditor(users[user.cpf], user.pending ? "approve" : "edit");
+    }), rowButton("Excluir", () => deleteUser(user)));
+    row.insertCell().append(actions);
   }
+  const emptyMessage = { registered: "Nenhum usuário cadastrado.", pending: "Nenhuma solicitação pendente.", inactive: "Nenhum usuário inativado." };
+  statusMessage("empty-users", query ? "Nenhum resultado para esta busca." : emptyMessage[userTab]);
   byId("empty-users").hidden = tbody.rows.length > 0;
   byId("users-table").hidden = tbody.rows.length === 0;
 }
@@ -425,6 +697,7 @@ enrollment.addEventListener("submit", async (event) => {
   if (!canManageUsers() || !lookupRecord || newRole.value !== coordinator) return;
   const enrollingAccount = account;
   const record = lookupRecord;
+  const mode = editorMode;
   const extraEmail = additionalEmail.value.trim();
   if (extraEmail && [record.corporateEmail, record.personalEmail].includes(extraEmail.toLowerCase())) {
     statusMessage("enrollment-status", "O 2º e-mail particular deve ser diferente dos e-mails já cadastrados.");
@@ -432,24 +705,47 @@ enrollment.addEventListener("submit", async (event) => {
     return;
   }
 
-  const submit = enrollment.querySelector('button[type="submit"]');
   const permissions = Object.fromEntries(Array.from(enrollment.querySelectorAll("[data-permission]"),
     (input) => [input.dataset.permission, input.checked]));
-  submit.disabled = true;
+  const changes = { additionalEmail: extraEmail, role: newRole.value, permissions };
+  if (saveUser.disabled) return;
+  saveUser.disabled = true;
   try {
+    if (mode === "edit") {
+      const existing = users[record.cpf];
+      if (!existing || existing.pending) {
+        statusMessage("enrollment-status", "O cadastro não está mais disponível para edição.");
+        return;
+      }
+      const updated = { ...existing, ...changes };
+      persistUser(updated);
+      closeEditor();
+      renderUsers();
+      statusMessage("users-status", "Alterações salvas.");
+      if (account.cpf === updated.cpf) {
+        account = updated;
+        setView(view);
+      } else {
+        byId(userTab + "-tab").focus();
+      }
+      return;
+    }
     const suffix = Array.from(crypto.getRandomValues(new Uint8Array(9)), (byte) => byte.toString(16).padStart(2, "0")).join("");
     const temporary = "Prd!" + suffix;
     const user = await withPassword({
-      ...record, additionalEmail: extraEmail, role: coordinator, firstAccess: true, permissions,
+      ...record, ...changes, firstAccess: true, pending: false,
     }, temporary);
-    if (account !== enrollingAccount || !canManageUsers() || lookupRecord !== record || view !== "users") return;
-    if (users[user.cpf]) {
-      statusMessage("enrollment-status", "Este usuário já foi cadastrado.");
+    if (account !== enrollingAccount || !canManageUsers() || lookupRecord !== record || editorMode !== mode || view !== "users") return;
+    const existing = users[user.cpf];
+    if (mode === "approve" ? !existing?.pending : Boolean(existing)) {
+      statusMessage("enrollment-status", "O cadastro foi alterado. Reabra o formulário antes de continuar.");
       return;
     }
     persistUser(user);
-    clearEnrollment();
-    statusMessage("lookup-status", "Cadastro confirmado.");
+    closeEditor();
+    usersSearch.value = "";
+    selectUsersTab("registered");
+    statusMessage("users-status", mode === "approve" ? "Solicitação aprovada." : "Usuário cadastrado.");
     temporaryPassword.value = temporary;
     for (const email of [user.corporateEmail, user.personalEmail, user.additionalEmail].filter(Boolean)) {
       const item = document.createElement("li");
@@ -457,12 +753,11 @@ enrollment.addEventListener("submit", async (event) => {
       byId("email-recipients").append(item);
     }
     result.hidden = false;
-    renderUsers();
     byId("access-title").focus();
   } catch {
     statusMessage("enrollment-status", "Não foi possível salvar o cadastro neste navegador.");
   } finally {
-    submit.disabled = false;
+    saveUser.disabled = false;
   }
 });
 
