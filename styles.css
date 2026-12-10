@@ -437,6 +437,7 @@ button:disabled { cursor: wait; opacity: .68; }
 .switch input:checked + .switch-track { border-color: #e36852; background: var(--red); }
 .switch input:checked + .switch-track::after { transform: translateX(16px); }
 .switch input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 3px; }
+.switch:has(input:disabled) { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   .switch-track, .switch-track::after { transition: none; }

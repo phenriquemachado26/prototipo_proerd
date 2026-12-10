@@ -224,17 +224,16 @@ cpf.addEventListener("input", () => {
 
 cpf.addEventListener("invalid", () => cpf.setCustomValidity("Informe um CPF com 11 dígitos."));
 
-function hasPermission(feature) {
-  return Boolean(account && !account.firstAccess && !account.inactive && account.role === coordinator
-    && (account.permissions?.[feature] ?? true));
+function hasCoordinatorAccess() {
+  return Boolean(account && !account.firstAccess && !account.inactive && account.role === coordinator);
 }
 
 function canManageUsers() {
-  return hasPermission("users") && desktop.matches;
+  return hasCoordinatorAccess() && desktop.matches;
 }
 
 function setView(next, focus = true) {
-  const available = { overview: hasPermission("overview"), users: canManageUsers() };
+  const available = { overview: hasCoordinatorAccess(), users: canManageUsers() };
   view = available[next] ? next : Object.keys(available).find((name) => available[name]) ?? "unavailable";
   for (const name of ["overview", "users", "unavailable"]) {
     byId(name + "-view").hidden = view !== name;
@@ -434,8 +433,8 @@ function updatePermissions() {
   const isCoordinator = newRole.value === coordinator;
   byId("coordinator-permissions").hidden = !isCoordinator;
   statusMessage("permission-summary", isCoordinator
-    ? "As permissões do Coordenador vêm ativadas por padrão."
-    : "Selecione um perfil para configurar as permissões.");
+    ? "O Coordenador tem acesso a todas as funcionalidades. As permissões deste perfil são fixas."
+    : "Selecione um perfil para ver as permissões.");
 }
 
 function clearEnrollment() {
@@ -480,9 +479,6 @@ function openEditor(militaryRecord, mode) {
   lookupRecord = militaryRecord;
   additionalEmail.value = militaryRecord.additionalEmail ?? "";
   newRole.value = militaryRecord.role ?? "";
-  for (const input of enrollment.querySelectorAll("[data-permission]")) {
-    input.checked = militaryRecord.permissions?.[input.dataset.permission] ?? true;
-  }
   updatePermissions();
   statusMessage("editor-title", mode === "edit" ? "Editar usuário" : mode === "approve" ? "Analisar solicitação" : "Dados do usuário");
   saveUser.textContent = mode === "edit" ? "Salvar alterações" : mode === "approve" ? "Aprovar acesso" : "Confirmar cadastro";
@@ -705,9 +701,7 @@ enrollment.addEventListener("submit", async (event) => {
     return;
   }
 
-  const permissions = Object.fromEntries(Array.from(enrollment.querySelectorAll("[data-permission]"),
-    (input) => [input.dataset.permission, input.checked]));
-  const changes = { additionalEmail: extraEmail, role: newRole.value, permissions };
+  const changes = { additionalEmail: extraEmail, role: newRole.value };
   if (saveUser.disabled) return;
   saveUser.disabled = true;
   try {
