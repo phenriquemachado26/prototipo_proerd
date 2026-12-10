@@ -13,13 +13,33 @@ const adminSidebar = byId("admin-sidebar");
 const usersStorage = "proerd:prototype:users";
 const coordinator = "coordinator";
 
+function fictitiousCpf(base) {
+  const sum = Array.from(base).reduce((total, digit, position) => total + Number(digit) * (10 - position), 0);
+  // Mantém o formato do CPF com um dígito verificador deliberadamente inválido.
+  const invalidDigit = ((sum * 10 % 11) % 10 + 1) % 10;
+  return base.slice(0, 3) + "." + base.slice(3, 6) + "." + base.slice(6) + "-" + invalidDigit + "0";
+}
+
+const mainCoordinator = {
+  re: "124682-5",
+  rank: "1º Sgt PM",
+  name: "Marcelo Henrique Duarte",
+  cpf: fictitiousCpf("238614759"),
+  command: "CPI-2",
+  battalion: "8º BPMI",
+  company: "2ª Cia",
+  group: "1º Gp PM",
+  city: "Campinas/SP",
+  corporateEmail: "marcelo.duarte@policiamilitar.example",
+  personalEmail: "marcelo.h.duarte@correio.example",
+};
+
 const demos = {
   coordinator: {
-    name: "Coordenador de demonstração", cpf: "000.000.000-01", password: "ProerdDemo!26",
-    role: coordinator, firstAccess: false,
+    cpf: mainCoordinator.cpf, password: "ProerdDemo!26",
   },
   firstAccess: {
-    name: "Coordenador de primeiro acesso", cpf: "000.000.000-02", password: "ProerdInicio!26",
+    name: "Ricardo Augusto Ribeiro", cpf: fictitiousCpf("374928615"), password: "ProerdInicio!26",
     role: coordinator, firstAccess: true,
   },
 };
@@ -27,54 +47,58 @@ const demos = {
 const demoRecord = {
   re: "127070-2",
   rank: "2º Sgt PM",
-  name: "Alex de Souza (demonstração)",
-  cpf: "000.000.000-03",
-  command: "Comando de demonstração",
-  battalion: "Batalhão de demonstração",
-  company: "Companhia de demonstração",
-  group: "Grupo de demonstração",
-  city: "Município de demonstração/SP",
-  corporateEmail: "alex.souza@corporativo.example",
-  personalEmail: "alex.souza@pessoal.example",
+  name: "Alex Gustavo de Souza",
+  cpf: fictitiousCpf("362814597"),
+  command: "CPI-9",
+  battalion: "10º BPMI",
+  company: "1ª Cia",
+  group: "2º Gp PM",
+  city: "Piracicaba/SP",
+  corporateEmail: "alex.souza@policiamilitar.example",
+  personalEmail: "alex.g.souza@correio.example",
 };
 
 const secondDemoRecord = {
   ...demoRecord,
   re: "135201-7",
   rank: "Cb PM",
-  name: "Marina Costa (demonstração)",
-  cpf: "000.000.000-04",
-  corporateEmail: "marina.costa@corporativo.example",
-  personalEmail: "marina.costa@pessoal.example",
+  name: "Marina Azevedo Costa",
+  cpf: fictitiousCpf("318472659"),
+  company: "3ª Cia",
+  group: "1º Gp PM",
+  corporateEmail: "marina.costa@policiamilitar.example",
+  personalEmail: "marina.a.costa@correio.example",
 };
 
 const demoReStart = 126000;
 const demoReEnd = 126100;
 const demoGivenNames = ["Ana", "Bruno", "Camila", "Daniel", "Elisa", "Felipe", "Helena", "Igor", "Júlia", "Lucas", "Mariana"];
 const demoFamilyNames = ["Almeida", "Barros", "Campos", "Dias", "Esteves", "Ferreira", "Gomes", "Lima", "Moura", "Ribeiro"];
+const demoMiddleNames = ["Cardoso", "Nogueira", "Vieira", "Teixeira"];
 const demoRanks = ["Sd PM", "Cb PM", "3º Sgt PM", "2º Sgt PM", "1º Sgt PM"];
 const demoUnits = [
-  { command: "CPI-A", battalion: "1º BPMI (fictício)", city: "Município Alfa/SP" },
-  { command: "CPI-B", battalion: "2º BPMI (fictício)", city: "Município Beta/SP" },
-  { command: "CPI-C", battalion: "3º BPMI (fictício)", city: "Município Gama/SP" },
+  { command: "CPI-2", battalion: "8º BPMI", city: "Campinas/SP" },
+  { command: "CPI-9", battalion: "36º BPMI", city: "Limeira/SP" },
+  { command: "CPI-9", battalion: "37º BPMI", city: "Rio Claro/SP" },
 ];
 
 const demoDirectory = Array.from({ length: demoReEnd - demoReStart + 1 }, (_, index) => {
-  const re = String(demoReStart + index);
-  const cpfBase = "000" + re;
-  const sum = Array.from(cpfBase).reduce((total, digit, position) => total + Number(digit) * (10 - position), 0);
-  // Os CPFs de demonstração têm primeiro dígito verificador inválido.
-  const invalidDigit = ((sum * 10 % 11) % 10 + 1) % 10;
+  const name = [
+    demoGivenNames[index % demoGivenNames.length],
+    demoMiddleNames[index % demoMiddleNames.length],
+    demoFamilyNames[Math.floor(index / demoGivenNames.length)],
+  ].join(" ");
+  const mailbox = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replaceAll(" ", ".");
   return {
     ...demoUnits[index % demoUnits.length],
-    re,
+    re: String(demoReStart + index),
     rank: demoRanks[index % demoRanks.length],
-    name: demoGivenNames[index % demoGivenNames.length] + " " + demoFamilyNames[Math.floor(index / demoGivenNames.length)],
-    cpf: "000." + re.slice(0, 3) + "." + re.slice(3) + "-" + invalidDigit + "0",
+    name,
+    cpf: fictitiousCpf(String(274528360 + index * 317)),
     company: (index % 4 + 1) + "ª Cia",
     group: (index % 3 + 1) + "º Gp PM",
-    corporateEmail: "re" + re + "@corporativo.example",
-    personalEmail: "re" + re + "@pessoal.example",
+    corporateEmail: mailbox + "@policiamilitar.example",
+    personalEmail: mailbox + "@correio.example",
   };
 });
 
@@ -93,12 +117,25 @@ function initialUsers(existing = {}) {
       : { ...record, pending: true };
     return [record.cpf, user];
   });
-  return { ...Object.fromEntries(seeded), ...existing };
+  return withMainCoordinator({ ...Object.fromEntries(seeded), ...existing });
+}
+
+function withMainCoordinator(existing) {
+  if (existing[mainCoordinator.cpf] || Object.values(existing).some((user) => user.re === mainCoordinator.re)) {
+    return existing;
+  }
+  const user = {
+    ...mainCoordinator, ...seedCredential, role: coordinator, firstAccess: false,
+    additionalEmail: "marcelo.duarte@pessoal.example",
+  };
+  return { [user.cpf]: user, ...existing };
 }
 
 function readUsers(value) {
   const parsed = JSON.parse(value ?? "{}");
-  return parsed.version === 1 ? parsed.records : initialUsers(parsed);
+  if (parsed.version === 2) return parsed.records;
+  if (parsed.version === 1) return withMainCoordinator(parsed.records);
+  return initialUsers(parsed);
 }
 
 const directoryRecord = location.protocol === "file:"
@@ -135,7 +172,7 @@ try {
 }
 
 function saveUsers(updated) {
-  localStorage.setItem(usersStorage, JSON.stringify({ version: 1, records: updated }));
+  localStorage.setItem(usersStorage, JSON.stringify({ version: 2, records: updated }));
   users = updated;
 }
 
@@ -154,7 +191,11 @@ async function findDirectoryRecord(re) {
     return demoDirectory[number - demoReStart];
   }
   const primary = await directoryRecord;
-  return [primary, secondDemoRecord].find((record) => record.re === re || record.re.split("-")[0] === re);
+  return [primary, secondDemoRecord, mainCoordinator].find((record) => record.re === re || record.re.split("-")[0] === re);
+}
+
+function registeredDirectoryUser(record) {
+  return users[record.cpf] ?? Object.values(users).find((user) => user.re === record.re);
 }
 
 async function hashPassword(value, salt) {
@@ -218,11 +259,14 @@ dialog.addEventListener("close", () => {
 
 for (const option of accessOptions.querySelectorAll("[data-demo]")) {
   option.addEventListener("click", () => {
-    const demo = demos[option.dataset.demo];
+    const key = option.dataset.demo;
+    const demo = demos[key];
     if (loginForm.hidden) showAccessRequest(false);
     cpf.value = demo.cpf;
     cpf.setCustomValidity("");
-    password.value = users[demo.cpf] ? "" : demo.password;
+    const stored = users[demo.cpf];
+    const canFillPassword = key === "coordinator" ? stored?.salt === seedCredential.salt : !stored;
+    password.value = canFillPassword ? demo.password : "";
     setPasswordVisibility(password, false);
     statusMessage("form-message", "");
     setAccessOptions(false);
@@ -333,7 +377,7 @@ loginForm.addEventListener("submit", async (event) => {
   const enteredCpf = cpf.value;
   const enteredPassword = password.value;
   const stored = users[enteredCpf];
-  const user = stored ?? Object.values(demos).find((demo) => demo.cpf === enteredCpf);
+  const user = stored ?? (enteredCpf === demos.firstAccess.cpf ? demos.firstAccess : null);
 
   submit.disabled = true;
   try {
@@ -400,7 +444,7 @@ requestForm.addEventListener("submit", async (event) => {
     statusMessage("request-status", "RE não localizado. Confira o número informado.");
     return;
   }
-  const existing = users[record.cpf];
+  const existing = registeredDirectoryUser(record);
   if (existing) {
     statusMessage("request-status", existing.pending
       ? "Já existe uma solicitação em análise para este RE."
@@ -607,7 +651,7 @@ async function lookup() {
     statusMessage("lookup-status", "RE não localizado. Confira os números informados.");
     return;
   }
-  const existing = users[militaryRecord.cpf];
+  const existing = registeredDirectoryUser(militaryRecord);
   if (existing) {
     statusMessage("lookup-status", existing.pending
       ? "Este RE está na aba Pendências."
@@ -873,7 +917,7 @@ enrollment.addEventListener("submit", async (event) => {
       ...record, ...changes, firstAccess: true, pending: false,
     }, temporary);
     if (account !== enrollingAccount || !canManageUsers() || lookupRecord !== record || editorMode !== mode || view !== "users") return;
-    const existing = users[user.cpf];
+    const existing = registeredDirectoryUser(user);
     if (mode === "approve" ? !existing?.pending : Boolean(existing)) {
       statusMessage("enrollment-status", "O cadastro foi alterado. Reabra o formulário antes de continuar.");
       return;
