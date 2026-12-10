@@ -368,6 +368,7 @@ async function lookup() {
   const record = byId("military-record");
   for (const [key, label] of Object.entries(recordLabels)) {
     const field = document.createElement("div");
+    field.dataset.field = key;
     const name = document.createElement("dt");
     const value = document.createElement("dd");
     name.textContent = label;

@@ -133,11 +133,11 @@
           <h1 tabindex="-1">Visão geral</h1>
         </section>
 
-        <section id="users-view" hidden>
+        <section class="users-workspace" id="users-view" hidden>
           <h1 tabindex="-1">Usuários / Acessos</h1>
           <p class="section-description">Consulte o cadastro pelo RE, selecione o perfil e gere o acesso.</p>
 
-          <section class="admin-card" aria-labelledby="lookup-title">
+          <section class="admin-card lookup-card" aria-labelledby="lookup-title">
             <h2 id="lookup-title">Consultar RE</h2>
             <form id="lookup-form" method="dialog">
               <div class="lookup-row">
@@ -175,8 +175,10 @@
                 <label><input type="checkbox" checked disabled> Usuários / Acessos (desktop)</label>
               </div>
             </fieldset>
-            <button class="primary-button enrollment-submit" type="submit">Confirmar cadastro</button>
-            <p id="enrollment-status" class="form-message" role="status"></p>
+            <div class="enrollment-actions">
+              <p id="enrollment-status" class="form-message" role="status"></p>
+              <button class="primary-button enrollment-submit" type="submit">Confirmar cadastro</button>
+            </div>
           </form>
 
           <section class="admin-card access-result" id="access-result" aria-labelledby="access-title" hidden>
