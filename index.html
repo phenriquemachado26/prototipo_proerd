@@ -37,27 +37,19 @@
       </button>
 
       <header class="login-header">
-        <img src="./assets/leao-proerd.png" alt="Leão do PROERD" width="560" height="644">
+        <div class="access-switcher" id="access-switcher">
+          <button class="brand-button" id="access-toggle" type="button"
+            aria-label="Opções de acesso" aria-expanded="false" aria-controls="access-options">
+            <img src="./assets/leao-proerd.png" alt="" width="560" height="644">
+          </button>
+          <ul class="access-options" id="access-options" aria-label="Opções de acesso" hidden>
+            <li><button type="button" data-demo="coordinator">Coordenador</button></li>
+            <li><button type="button" data-demo="firstAccess">Coordenador · Primeiro acesso</button></li>
+            <li class="access-reset"><button type="button" id="reset-prototype">Limpar dados e restaurar protótipo</button></li>
+          </ul>
+        </div>
         <h1 id="login-title">Acesse sua conta</h1>
       </header>
-
-      <section class="demo-options" aria-labelledby="demo-title">
-        <h2 id="demo-title">Perfis de demonstração</h2>
-        <div class="demo-row">
-          <button type="button" class="demo-choice" data-demo="coordinator" aria-pressed="false">
-            <strong>Coordenador</strong>
-            <span>Acesso completo</span>
-          </button>
-          <button type="button" class="demo-choice" data-demo="firstAccess" aria-pressed="false">
-            <strong>Primeiro acesso</strong>
-            <span>Coordenador</span>
-          </button>
-        </div>
-        <div id="demo-details" class="demo-details" hidden>
-          <p id="demo-credentials"></p>
-          <button type="button" class="text-button" id="quick-login">Entrar com este exemplo</button>
-        </div>
-      </section>
 
       <form id="login-form" method="dialog">
         <div class="field">

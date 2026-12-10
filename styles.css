@@ -101,6 +101,7 @@ body:has(.login-dialog[open]) { overflow: hidden; }
 }
 
 .login-header img {
+  display: block;
   width: clamp(68px, 13svh, 102px);
   height: auto;
 }
@@ -235,25 +236,42 @@ body:has(.login-dialog[open]) { overflow: hidden; }
   .opening-entry img { transition: none; }
 }
 
-.demo-options { margin-bottom: 20px; }
-.demo-options h2 { margin: 0 0 9px; font-size: .875rem; }
-.demo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.demo-choice {
-  min-height: 58px;
-  padding: 8px 10px;
-  border: 1px solid #5c3a33;
-  border-radius: 9px;
+.access-switcher { position: relative; }
+.brand-button { display: block; padding: 0; border: 0; border-radius: 12px; background: transparent; }
+.brand-button:hover img, .brand-button[aria-expanded="true"] img {
+  filter: drop-shadow(0 0 8px rgb(218 84 53 / 45%));
+}
+.access-options {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 1;
+  width: min(250px, 100vw - 74px);
+  max-height: min(45svh, 300px);
+  margin: 0;
+  padding: 5px;
+  overflow-y: auto;
+  border: 1px solid #795149;
+  border-radius: 10px;
   background: #211513;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 45%);
+  list-style: none;
+  transform: translateX(-50%);
+}
+.access-options button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: inherit;
+  font-size: .875rem;
   text-align: left;
 }
-.demo-choice strong, .demo-choice span { display: block; }
-.demo-choice strong { font-size: .84rem; }
-.demo-choice span { margin-top: 3px; color: var(--muted); font-size: .73rem; }
-.demo-choice:hover, .demo-choice[aria-pressed="true"] { border-color: var(--accent); background: #321c18; }
-.demo-details { padding-top: 8px; }
-.demo-details p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.5; }
-.demo-details button { min-height: 36px; padding-bottom: 2px; }
+.access-options button:hover { background: #39211c; }
+.access-options button:focus-visible { outline-offset: -2px; }
+.access-reset { margin-top: 4px; padding-top: 4px; border-top: 1px solid #53352f; color: var(--accent); }
 button:disabled { cursor: wait; opacity: .68; }
 
 .admin { min-height: 100svh; background: #0e0d0d; }

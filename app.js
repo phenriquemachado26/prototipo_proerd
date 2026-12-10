@@ -4,7 +4,8 @@ const openLogin = byId("open-login");
 const loginForm = byId("login-form");
 const cpf = byId("cpf");
 const password = byId("password");
-const demoChoices = document.querySelectorAll("[data-demo]");
+const accessToggle = byId("access-toggle");
+const accessOptions = byId("access-options");
 const desktop = matchMedia("(min-width: 960px) and (hover: hover) and (pointer: fine)");
 const usersStorage = "proerd:prototype:users";
 const coordinator = "coordinator";
@@ -54,7 +55,6 @@ const statusMessage = (id, text) => { byId(id).textContent = text; };
 const digitsOnly = (value) => value.replace(/[^0-9]/g, "");
 let account = null;
 let view = "overview";
-let selectedDemo = "";
 let lookupRecord = null;
 let users = Object.create(null);
 
@@ -98,52 +98,68 @@ for (const toggle of document.querySelectorAll(".password-toggle")) {
   toggle.addEventListener("click", () => setPasswordVisibility(input, input.type === "password"));
 }
 
-function selectDemo(key) {
-  selectedDemo = key;
-  for (const option of demoChoices) {
-    option.setAttribute("aria-pressed", String(option.dataset.demo === key));
-  }
-  const demo = demos[key];
-  byId("demo-details").hidden = !demo;
-  if (demo) {
-    const completed = key === "firstAccess" && Boolean(users[demo.cpf]);
-    cpf.value = demo.cpf;
-    cpf.setCustomValidity("");
-    password.value = completed ? "" : demo.password;
-    setPasswordVisibility(password, false);
-    statusMessage("demo-credentials", completed
-      ? "CPF " + demo.cpf + " · Digite a senha que você já definiu."
-      : "CPF " + demo.cpf + " · Use o ícone do olho para conferir a senha de exemplo.");
-    byId("quick-login").hidden = completed;
-  }
+function setAccessOptions(open) {
+  accessOptions.hidden = !open;
+  accessToggle.setAttribute("aria-expanded", String(open));
 }
 
 openLogin.addEventListener("click", () => dialog.showModal());
 byId("close-login").addEventListener("click", () => dialog.close());
+accessToggle.addEventListener("click", () => setAccessOptions(accessOptions.hidden));
+
 dialog.addEventListener("click", (event) => {
   if (event.target === dialog) dialog.close();
+  if (!byId("access-switcher").contains(event.target)) setAccessOptions(false);
+});
+
+dialog.addEventListener("cancel", (event) => {
+  if (accessOptions.hidden) return;
+  event.preventDefault();
+  setAccessOptions(false);
+  accessToggle.focus();
 });
 
 dialog.addEventListener("close", () => {
   loginForm.reset();
   cpf.setCustomValidity("");
   setPasswordVisibility(password, false);
-  selectDemo("");
+  setAccessOptions(false);
   statusMessage("form-message", "");
   if (!account) openLogin.focus();
 });
 
-for (const option of demoChoices) {
+for (const option of accessOptions.querySelectorAll("[data-demo]")) {
   option.addEventListener("click", () => {
+    const demo = demos[option.dataset.demo];
+    cpf.value = demo.cpf;
+    cpf.setCustomValidity("");
+    password.value = users[demo.cpf] ? "" : demo.password;
+    setPasswordVisibility(password, false);
     statusMessage("form-message", "");
-    selectDemo(option.dataset.demo);
+    setAccessOptions(false);
+    password.focus();
   });
 }
 
-byId("quick-login").addEventListener("click", () => {
-  if (!selectedDemo) return;
-  selectDemo(selectedDemo);
-  loginForm.requestSubmit();
+function restoreInitialState() {
+  users = Object.create(null);
+  if (dialog.open) dialog.close();
+  signOut();
+}
+
+byId("reset-prototype").addEventListener("click", () => {
+  try {
+    localStorage.removeItem(usersStorage);
+    restoreInitialState();
+  } catch {
+    setAccessOptions(false);
+    accessToggle.focus();
+    statusMessage("form-message", "Não foi possível restaurar o protótipo neste navegador.");
+  }
+});
+
+window.addEventListener("storage", (event) => {
+  if (event.key === usersStorage && event.newValue === null) restoreInitialState();
 });
 
 cpf.addEventListener("input", () => {
@@ -212,7 +228,7 @@ loginForm.addEventListener("submit", async (event) => {
     const valid = user && (user.hash
       ? await hashPassword(enteredPassword, user.salt) === user.hash
       : enteredPassword === user.password);
-    if (!dialog.open) return;
+    if (!dialog.open || cpf.value !== enteredCpf || password.value !== enteredPassword) return;
     if (!valid) {
       statusMessage("form-message", "CPF ou senha inválidos.");
       return;
@@ -273,15 +289,17 @@ changeForm.addEventListener("submit", async (event) => {
   }
 });
 
+function signOut() {
+  account = null;
+  changeForm.reset();
+  setPasswordVisibility(newPassword, false);
+  statusMessage("change-status", "");
+  resetLookup();
+  showAccount();
+}
+
 for (const logout of document.querySelectorAll("[data-logout]")) {
-  logout.addEventListener("click", () => {
-    account = null;
-    changeForm.reset();
-    setPasswordVisibility(newPassword, false);
-    statusMessage("change-status", "");
-    resetLookup();
-    showAccount();
-  });
+  logout.addEventListener("click", signOut);
 }
 
 for (const link of document.querySelectorAll("[data-view]")) {
